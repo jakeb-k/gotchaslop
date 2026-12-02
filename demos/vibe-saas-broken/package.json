@@ -1,0 +1,21 @@
+{
+  "name": "@gotchaslop/demo-vibe-saas-broken",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic intentionally vulnerable vibe-coded SaaS fixture for GotchaSlop verification (C02 / K02).",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "build": "tsc -p tsconfig.json",
+    "test": "pnpm run build && node --test tests/*.test.mjs",
+    "start": "node dist/server/index.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@types/node": "^22.13.0",
+    "eslint": "^9.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.26.0"
+  }
+}
