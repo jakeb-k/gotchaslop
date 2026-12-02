@@ -21,6 +21,14 @@
     "./collector": {
       "types": "./dist/collector/index.d.ts",
       "import": "./dist/collector/index.js"
+    },
+    "./rules/au-poc": {
+      "types": "./dist/rules/au-poc/index.d.ts",
+      "import": "./dist/rules/au-poc/index.js"
+    },
+    "./runner": {
+      "types": "./dist/runner/index.d.ts",
+      "import": "./dist/runner/index.js"
     }
   },
   "files": [
