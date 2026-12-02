@@ -1,0 +1,16 @@
+title = "GotchaSlop gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow clearly synthetic GotchaSlop test fixtures only"
+paths = [
+  '''^demos/vibe-saas-broken/''',
+  '''^packages/audit-engine/tests/redactor\.test\.mjs$''',
+]
+regexes = [
+  '''sk_test_gotchaslop_''',
+  '''whsec_gotchaslop_''',
+  '''gotchaslop_synthetic_''',
+]

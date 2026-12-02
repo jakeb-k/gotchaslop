@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Boundary, Typecheck, Lint, Build, Test & Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Enforce K01 import, layer, and circular-dependency boundaries
+        run: pnpm run check:boundaries
+
+      - name: Typecheck workspaces
+        run: pnpm run typecheck
+
+      - name: Lint workspaces (SOLID, A11y, async safety)
+        run: pnpm run lint
+
+      - name: Build workspaces
+        run: pnpm run build
+
+      - name: Run unit tests and coverage thresholds
+        run: pnpm run test
+
+      - name: Audit dependencies for high/critical vulnerabilities
+        run: pnpm audit --audit-level=high
+
+  secrets:
+    name: Secret Scan (gitleaks)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  migrations:
+    name: PostgreSQL Migration Safety (Squawk)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint SQL migrations with Squawk (when present)
+        run: |
+          shopt -s globstar nullglob
+          sql_files=(apps/web/database/migrations/**/*.sql)
+          if [ ${#sql_files[@]} -eq 0 ]; then
+            echo "No raw SQL migrations under apps/web/database/migrations/ yet; skipping Squawk."
+            exit 0
+          fi
+          npx --yes squawk-cli@latest "${sql_files[@]}"

@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'demos/*'
+
+allowBuilds:
+  '@swc/core': true
+  esbuild: true
+
+overrides:
+  nodemailer: '>=10.0.6'
+  '@faker-js/faker': '>=10.5.0'
