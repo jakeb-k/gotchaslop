@@ -146,12 +146,19 @@ checkDirectory(
   'K01-redactor-no-playwright'
 )
 
-// 3. apps/web HTTP controllers and Inertia UI must have ZERO playwright* imports
+// 3. apps/web HTTP controllers (top-level and feature modules) and Inertia UI must have ZERO playwright* imports
 checkDirectory(
   'apps/web/app/controllers',
   FORBIDDEN_PLAYWRIGHT_SPECIFIERS,
   'K01-web-controllers-no-playwright'
 )
+for (const featureDir of ['auth', 'targets', 'scans', 'github', 'dispositions', 'remediations', 'billing']) {
+  checkDirectory(
+    `apps/web/app/${featureDir}/controllers`,
+    FORBIDDEN_PLAYWRIGHT_SPECIFIERS,
+    'K01-web-controllers-no-playwright'
+  )
+}
 checkDirectory(
   'apps/web/inertia',
   FORBIDDEN_PLAYWRIGHT_SPECIFIERS,

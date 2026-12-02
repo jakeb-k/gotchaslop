@@ -13,6 +13,7 @@ const HomeController = () => import('#controllers/home_controller')
 const HealthController = () => import('#controllers/health_controller')
 const SessionController = () => import('../app/auth/controllers/session_controller.js')
 const TargetsController = () => import('../app/targets/controllers/targets_controller.js')
+const ScansController = () => import('../app/scans/controllers/scans_controller.js')
 
 router.get('/', [HomeController, 'index'])
 router.get('/health', [HealthController, 'index'])
@@ -31,6 +32,8 @@ router
     router.get('/targets', [TargetsController, 'index'])
     router.post('/targets', [TargetsController, 'store'])
     router.get('/targets/:id', [TargetsController, 'show'])
+    router.delete('/targets/:id', [ScansController, 'destroyTarget'])
+    router.delete('/scans/:id', [ScansController, 'destroyScan'])
     router
       .post('/targets/:id/verifications', [TargetsController, 'requestVerification'])
       .use(verificationThrottle)
