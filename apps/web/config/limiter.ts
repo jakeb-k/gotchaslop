@@ -1,8 +1,10 @@
 import env from '#start/env'
 import { defineConfig, stores } from '@adonisjs/limiter'
 
+const defaultStore = process.env.NODE_ENV === 'production' ? 'database' : 'memory'
+
 const limiterConfig = defineConfig({
-  default: env.get('LIMITER_STORE', 'memory'),
+  default: env.get('LIMITER_STORE', defaultStore),
   stores: {
     database: stores.database({
       tableName: 'rate_limits',

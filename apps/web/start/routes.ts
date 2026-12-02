@@ -1,7 +1,41 @@
+/// <reference path="../config/auth.ts" />
+
 import router from '@adonisjs/core/services/router'
+import { middleware } from '#start/kernel'
+import {
+  loginThrottle,
+  registerThrottle,
+  scanDispatchThrottle,
+  verificationThrottle,
+} from '#start/limiter'
 
 const HomeController = () => import('#controllers/home_controller')
 const HealthController = () => import('#controllers/health_controller')
+const SessionController = () => import('../app/auth/controllers/session_controller.js')
+const TargetsController = () => import('../app/targets/controllers/targets_controller.js')
 
 router.get('/', [HomeController, 'index'])
 router.get('/health', [HealthController, 'index'])
+
+router
+  .group(() => {
+    router.post('/register', [SessionController, 'register']).use(registerThrottle)
+    router.post('/login', [SessionController, 'login']).use(loginThrottle)
+    router.post('/logout', [SessionController, 'logout']).use(middleware.auth())
+    router.get('/me', [SessionController, 'me']).use(middleware.auth())
+  })
+  .prefix('/auth')
+
+router
+  .group(() => {
+    router.get('/targets', [TargetsController, 'index'])
+    router.post('/targets', [TargetsController, 'store'])
+    router.get('/targets/:id', [TargetsController, 'show'])
+    router
+      .post('/targets/:id/verifications', [TargetsController, 'requestVerification'])
+      .use(verificationThrottle)
+    router
+      .post('/targets/:id/authorize', [TargetsController, 'authorizeScan'])
+      .use(scanDispatchThrottle)
+  })
+  .use(middleware.auth())
