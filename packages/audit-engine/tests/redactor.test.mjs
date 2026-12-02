@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { Redactor, computeSecretFingerprint } from '../dist/redactor/index.js'
+import { Redactor, computeSecretFingerprint, maskSecret } from '../dist/redactor/index.js'
 
 describe('Redactor', () => {
   const redactor = new Redactor()
@@ -80,5 +80,103 @@ describe('Redactor', () => {
     assert.equal(result.redactedCount, 2)
     assert.ok(!result.data.headers['Set-Cookie'][0].includes('secret_cookie_1'))
     assert.ok(!result.data.headers['Set-Cookie'][1].includes('secret_cookie_2'))
+  })
+
+  it('caps maskSecret prefix exposure to at most 6 characters', () => {
+    const longSecret = 'sk_live_very_long_secret_value_1234567890'
+    const masked = maskSecret(longSecret)
+    const markerIndex = masked.indexOf('***[REDACTED]')
+    assert.ok(markerIndex > 0 && markerIndex <= 6, `Expected prefix <= 6 chars, got ${markerIndex}`)
+    assert.equal(masked, 'sk_liv***[REDACTED]')
+    assert.equal(maskSecret('short'), '***[REDACTED]')
+  })
+
+  it('scrubs NormalizedCookie values, sensitive keys (password/accessToken), PEM keys, URL userinfo, and inline cookie headers', () => {
+    const cookieVal = 'session_cookie_secret_987654321'
+    const passwordVal = 'hunter2_super_secret_pw'
+    const accessTokenVal = 'tok_access_value_abc123def456'
+    const urlPassVal = 'url_pass_secret_777'
+    const inlineCookieVal = 'sid=inline_secret_cookie_888; HttpOnly'
+    const pemKey = [
+      '-----BEGIN RSA PRIVATE KEY-----',
+      'MIIBOgIBAAJBALeFakeSyntheticKeyMaterialForUnitTestOnly0123456789',
+      '-----END RSA PRIVATE KEY-----',
+    ].join('\n')
+
+    const evidencePayload = {
+      status: 'ok',
+      targetUrl: `https://svc_user:${urlPassVal}@example.com/callback`,
+      cookies: [
+        {
+          name: 'gs_session',
+          value: cookieVal,
+          domain: 'example.com',
+          path: '/',
+          httpOnly: true,
+          secure: true,
+          sameSite: 'Lax',
+        },
+        {
+          name: 'empty_cookie',
+          value: '',
+          domain: 'example.com',
+          path: '/',
+          httpOnly: false,
+          secure: false,
+          sameSite: 'Lax',
+        },
+      ],
+      authSnapshot: {
+        password: passwordVal,
+        accessToken: accessTokenVal,
+        'x-auth-token': ['array_secret_token_111'],
+      },
+      rawLog: [
+        `Connecting to https://deploy:${urlPassVal}@api.example.com/v1`,
+        `Cookie: ${inlineCookieVal}`,
+        `Key:\n${pemKey}`,
+      ].join('\n'),
+    }
+
+    const res = redactor.redactPayload(evidencePayload, context)
+    assert.equal(res.data.cookies[0].name, 'gs_session')
+    assert.equal(res.data.cookies[0].value, maskSecret(cookieVal))
+    assert.equal(res.data.cookies[1].value, '')
+    assert.equal(res.data.authSnapshot.password, maskSecret(passwordVal))
+    assert.equal(res.data.authSnapshot.accessToken, maskSecret(accessTokenVal))
+    assert.equal(res.data.authSnapshot['x-auth-token'][0], maskSecret('array_secret_token_111'))
+
+    assert.ok(!res.data.targetUrl.includes(urlPassVal))
+    assert.ok(res.data.targetUrl.includes('https://svc_user:'))
+    assert.ok(!res.data.rawLog.includes(urlPassVal))
+    assert.ok(!res.data.rawLog.includes(inlineCookieVal))
+    assert.ok(!res.data.rawLog.includes('MIIBOgIBAAJBALeFakeSyntheticKeyMaterialForUnitTestOnly'))
+
+    const expectedCookieMatch = res.matches.find((m) => m.kind === 'cookie_value')
+    assert.equal(
+      expectedCookieMatch?.fingerprintHmac,
+      computeSecretFingerprint(cookieVal, context.targetId, context.serverKey)
+    )
+    const expectedPemMatch = res.matches.find((m) => m.kind === 'pem_private_key')
+    assert.equal(
+      expectedPemMatch?.fingerprintHmac,
+      computeSecretFingerprint(pemKey, context.targetId, context.serverKey)
+    )
+    const expectedUrlMatches = res.matches.filter((m) => m.kind === 'url_userinfo_credential')
+    assert.equal(expectedUrlMatches.length, 2)
+    assert.equal(
+      expectedUrlMatches[0]?.fingerprintHmac,
+      computeSecretFingerprint(urlPassVal, context.targetId, context.serverKey)
+    )
+    const expectedPasswordMatch = res.matches.find((m) => m.kind === 'field_password')
+    assert.equal(
+      expectedPasswordMatch?.fingerprintHmac,
+      computeSecretFingerprint(passwordVal, context.targetId, context.serverKey)
+    )
+    const expectedTokenMatch = res.matches.find((m) => m.kind === 'field_accesstoken')
+    assert.equal(
+      expectedTokenMatch?.fingerprintHmac,
+      computeSecretFingerprint(accessTokenVal, context.targetId, context.serverKey)
+    )
   })
 })

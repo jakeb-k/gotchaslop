@@ -1,8 +1,4 @@
 export * from './contracts.js'
-export {
-  Redactor,
-  computeSecretFingerprint,
-  maskSecret,
-  type RedactionContext,
-  type SecretPatternRule,
-} from './redactor/index.js'
+export * from './redactor/index.js'
+export * from './network-guard/index.js'
+export * from './collector/index.js'
