@@ -111,7 +111,7 @@ export function buildSecretFreeScanEmail(
 }
 
 /**
- * AdonisJS v6 BaseMail notification for scan completion (Contract C10).
+ * AdonisJS v7 BaseMail notification for scan completion (Contract C10).
  */
 export class ScanCompletedNotification extends BaseMail {
   private readonly builtEmail: SecretFreeScanEmailPayload

@@ -1,6 +1,6 @@
 {
   "inertia/app/app.tsx": {
-    "file": "app-D3q7PGlc.js",
+    "file": "app-DpMJArQ5.js",
     "name": "app",
     "src": "inertia/app/app.tsx",
     "isEntry": true,
@@ -10,11 +10,11 @@
       "inertia/pages/home.tsx"
     ],
     "css": [
-      "app-CmOuNwsW.css"
+      "app-Chz0JAo_.css"
     ]
   },
   "inertia/pages/errors/not_found.tsx": {
-    "file": "not_found-CSuPEHMg.js",
+    "file": "not_found-Cei0b8tV.js",
     "name": "not_found",
     "src": "inertia/pages/errors/not_found.tsx",
     "isDynamicEntry": true,
@@ -23,7 +23,7 @@
     ]
   },
   "inertia/pages/errors/server_error.tsx": {
-    "file": "server_error-Chb4iyvq.js",
+    "file": "server_error-BKsCk77R.js",
     "name": "server_error",
     "src": "inertia/pages/errors/server_error.tsx",
     "isDynamicEntry": true,
@@ -32,7 +32,7 @@
     ]
   },
   "inertia/pages/home.tsx": {
-    "file": "home-kgCJm85W.js",
+    "file": "home-B86XDgQ8.js",
     "name": "home",
     "src": "inertia/pages/home.tsx",
     "isDynamicEntry": true,

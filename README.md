@@ -4,7 +4,7 @@ Asynchronous web-application compliance, security-hygiene, and Fix-PR platform b
 
 ## Workspaces
 
-- `apps/web` (`@gotchaslop/web`) — AdonisJS v6 web app (Lucid ORM, Inertia/React, Auth, Ally, Mail, Limiter) and `node ace audit:work` background worker behind a plug-and-play `AuditQueueDriver`.
+- `apps/web` (`@gotchaslop/web`) — AdonisJS v7 web app (Lucid ORM, Inertia/React, Auth, Ally, Mail, Limiter) and `node ace audit:work` background worker behind a plug-and-play `AuditQueueDriver`.
 - `packages/audit-engine` (`@gotchaslop/audit-engine`) — Stateless, pure-TypeScript audit engine and zero-Playwright `@gotchaslop/audit-engine/redactor` subpath (zero `@adonisjs/*` or database dependencies).
 - `demos/*` — Containerised showcase targets and disposable sandbox fixtures.
 

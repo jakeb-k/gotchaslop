@@ -16,7 +16,7 @@ export default function Home({ stage, queueDriver }: HomeProps) {
         <h1 className="text-4xl font-semibold tracking-tight text-white">GotchaSlop</h1>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300">
           Asynchronous compliance, security-hygiene, and zero-regression Fix-PR platform powered by
-          AdonisJS v6 and an isolated, stateless TypeScript audit engine.
+          AdonisJS v7 and an isolated, stateless TypeScript audit engine.
         </p>
 
         <section
