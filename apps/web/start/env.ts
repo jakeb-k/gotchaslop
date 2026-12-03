@@ -41,4 +41,12 @@ export default await Env.create(resolveEnvDirectory(), {
   GITHUB_CLIENT_ID: Env.schema.string.optional(),
   GITHUB_CLIENT_SECRET: Env.schema.string.optional(),
   GITHUB_CALLBACK_URL: Env.schema.string.optional(),
+
+  REDACTION_HMAC_KEY: Env.schema.string.optional(),
+  S3_ENDPOINT: Env.schema.string.optional(),
+  S3_BUCKET: Env.schema.string.optional(),
+  S3_ACCESS_KEY_ID: Env.schema.string.optional(),
+  S3_SECRET_ACCESS_KEY: Env.schema.string.optional(),
+  APP_URL: Env.schema.string.optional(),
+  EXTERNAL_ONBOARDING_ENABLED: Env.schema.string.optional(),
 })

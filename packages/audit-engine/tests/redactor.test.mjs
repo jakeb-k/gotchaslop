@@ -179,4 +179,51 @@ describe('Redactor', () => {
       computeSecretFingerprint(accessTokenVal, context.targetId, context.serverKey)
     )
   })
+
+  it('scrubs auth_token, id_token, session_token, and session_id keys in JSON and storage payloads', () => {
+    const authTokenVal = 'auth_tok_secret_value_abc123'
+    const idTokenVal = 'id_tok_secret_value_def456'
+    const sessionTokenVal = 'sess_tok_secret_value_ghi789'
+    const sessionIdVal = 'sess_id_secret_value_jkl012'
+
+    const storagePayload = {
+      localStorage: {
+        auth_token: authTokenVal,
+        id_token: idTokenVal,
+        session_token: sessionTokenVal,
+        session_id: sessionIdVal,
+        theme: 'dark',
+      },
+      jsonBody: {
+        authToken: authTokenVal,
+        sessionId: sessionIdVal,
+      },
+    }
+
+    const res = redactor.redactPayload(storagePayload, context)
+    assert.equal(res.redactedCount, 6)
+    assert.equal(res.data.localStorage.auth_token, maskSecret(authTokenVal))
+    assert.equal(res.data.localStorage.id_token, maskSecret(idTokenVal))
+    assert.equal(res.data.localStorage.session_token, maskSecret(sessionTokenVal))
+    assert.equal(res.data.localStorage.session_id, maskSecret(sessionIdVal))
+    assert.equal(res.data.localStorage.theme, 'dark')
+    assert.equal(res.data.jsonBody.authToken, maskSecret(authTokenVal))
+    assert.equal(res.data.jsonBody.sessionId, maskSecret(sessionIdVal))
+
+    const serialized = JSON.stringify(res.data)
+    for (const raw of [authTokenVal, idTokenVal, sessionTokenVal, sessionIdVal]) {
+      assert.equal(serialized.includes(raw), false)
+    }
+
+    const authMatch = res.matches.find((m) => m.kind === 'field_auth_token')
+    assert.equal(
+      authMatch?.fingerprintHmac,
+      computeSecretFingerprint(authTokenVal, context.targetId, context.serverKey)
+    )
+    const sessionIdMatch = res.matches.find((m) => m.kind === 'field_session_id')
+    assert.equal(
+      sessionIdMatch?.fingerprintHmac,
+      computeSecretFingerprint(sessionIdVal, context.targetId, context.serverKey)
+    )
+  })
 })

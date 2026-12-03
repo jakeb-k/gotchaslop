@@ -143,6 +143,31 @@ function stripSensitiveRedirectHeaders(headers: Record<string, string>): Record<
   return filtered
 }
 
+function handlePinnedResponse(params: {
+  res: http.IncomingMessage
+  pinnedIp: string
+  maxBodyBytes: number
+  onResolve: (result: SingleHopResult) => void
+  onReject: (err: Error) => void
+}): void {
+  const { res, pinnedIp, maxBodyBytes, onResolve, onReject } = params
+  const status = res.statusCode ?? 0
+  const normalizedHeaders = normalizeResponseHeaders(res.headers)
+  const location = typeof res.headers.location === 'string' ? res.headers.location : undefined
+  if (REDIRECT_STATUSES.has(status) && location) {
+    res.destroy()
+    onResolve({ status, headers: normalizedHeaders, body: '', pinnedIp, location })
+    return
+  }
+  readBoundedBody(res, maxBodyBytes, (err, body) => {
+    if (err) {
+      onReject(err)
+      return
+    }
+    onResolve({ status, headers: normalizedHeaders, body: body ?? '', pinnedIp })
+  })
+}
+
 async function executePinnedHop(params: {
   parsedUrl: URL
   method: 'GET' | 'HEAD'
@@ -170,6 +195,20 @@ async function executePinnedHop(params: {
   const transport = protocol === 'https:' ? https : http
 
   return await new Promise<SingleHopResult>((resolve, reject) => {
+    let settled = false
+    const settleResolve = (result: SingleHopResult): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(requestTimer)
+      resolve(result)
+    }
+    const settleReject = (err: Error): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(requestTimer)
+      reject(err)
+    }
+
     const req = transport.request(
       {
         host: hostname,
@@ -190,29 +229,24 @@ async function executePinnedHop(params: {
             ca,
           }),
       },
-      (res) => {
-        const status = res.statusCode ?? 0
-        const normalizedHeaders = normalizeResponseHeaders(res.headers)
-        const location = typeof res.headers.location === 'string' ? res.headers.location : undefined
-        if (REDIRECT_STATUSES.has(status) && location) {
-          res.destroy()
-          resolve({ status, headers: normalizedHeaders, body: '', pinnedIp, location })
-          return
-        }
-        readBoundedBody(res, maxBodyBytes, (err, body) => {
-          if (err) {
-            reject(err)
-            return
-          }
-          resolve({ status, headers: normalizedHeaders, body: body ?? '', pinnedIp })
+      (res) =>
+        handlePinnedResponse({
+          res,
+          pinnedIp,
+          maxBodyBytes,
+          onResolve: settleResolve,
+          onReject: settleReject,
         })
-      }
     )
+
+    const requestTimer = setTimeout(() => {
+      req.destroy(new Error(`safeFetch timed out after ${timeoutMs}ms`))
+    }, timeoutMs)
 
     req.on('timeout', () => {
       req.destroy(new Error(`safeFetch timed out after ${timeoutMs}ms`))
     })
-    req.on('error', reject)
+    req.on('error', settleReject)
     req.end()
   })
 }

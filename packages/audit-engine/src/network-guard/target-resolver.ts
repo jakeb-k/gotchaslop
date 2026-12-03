@@ -225,16 +225,20 @@ export function createPinnedConnection(config: PinnedConnectionConfig): net.Sock
     port: config.port,
     family: config.pinnedFamily,
   })
-  tcpSocket.setTimeout(config.connectTimeoutMs)
-  tcpSocket.on('timeout', () => {
+  const onConnectTimeout = (): void => {
     tcpSocket.destroy(new Error(`Pinned TCP connection timed out after ${config.connectTimeoutMs}ms`))
-  })
+  }
+  const clearConnectTimeout = (): void => {
+    tcpSocket.off('timeout', onConnectTimeout)
+    tcpSocket.setTimeout(0)
+  }
+  tcpSocket.setTimeout(config.connectTimeoutMs)
+  tcpSocket.on('timeout', onConnectTimeout)
   if (config.protocol === 'https:') {
     const tlsSocket = tls.connect(buildTlsConnectOptions(config, tcpSocket))
-    tlsSocket.once('secureConnect', () => {
-      tcpSocket.setTimeout(0)
-    })
+    tlsSocket.once('secureConnect', clearConnectTimeout)
     return tlsSocket
   }
+  tcpSocket.once('connect', clearConnectTimeout)
   return tcpSocket
 }

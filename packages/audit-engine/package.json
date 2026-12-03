@@ -26,6 +26,18 @@
       "types": "./dist/rules/au-poc/index.d.ts",
       "import": "./dist/rules/au-poc/index.js"
     },
+    "./rules/runtime": {
+      "types": "./dist/rules/runtime/index.d.ts",
+      "import": "./dist/rules/runtime/index.js"
+    },
+    "./rules/jurisdictions": {
+      "types": "./dist/rules/jurisdictions/index.d.ts",
+      "import": "./dist/rules/jurisdictions/index.js"
+    },
+    "./repo-analyzer": {
+      "types": "./dist/repo-analyzer/index.d.ts",
+      "import": "./dist/repo-analyzer/index.js"
+    },
     "./runner": {
       "types": "./dist/runner/index.d.ts",
       "import": "./dist/runner/index.js"

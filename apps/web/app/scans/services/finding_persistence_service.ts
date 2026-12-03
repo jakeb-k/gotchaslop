@@ -83,13 +83,20 @@ export class InMemoryFindingPersistenceRepository implements FindingPersistenceR
   }
 }
 
+export type PersistableAuditFinding = AuditFinding & {
+  redactedEvidence?: Record<string, unknown>
+  secretFingerprintHmac?: string | null
+}
+
 export interface PersistFindingsInput {
   workspaceId: string
   scanExecutionId: string
   targetId: string
-  findings: readonly AuditFinding[]
+  findings: readonly PersistableAuditFinding[]
   redactionServerKey?: string
 }
+
+const MAX_FINDING_TITLE_LENGTH = 255
 
 function resolveServerKey(explicitKey?: string): string {
   const key = explicitKey ?? process.env.REDACTION_HMAC_KEY ?? process.env.APP_KEY
@@ -127,26 +134,51 @@ export class FindingPersistenceService {
         },
         context
       )
+      const ruleEvidenceResult = finding.redactedEvidence
+        ? this.redactor.redactPayload(finding.redactedEvidence, context)
+        : null
 
       const allMatches = [
         ...titleResult.matches,
         ...summaryResult.matches,
         ...evidenceResult.matches,
+        ...(ruleEvidenceResult?.matches ?? []),
       ]
-      const fingerprint = allMatches[0]?.fingerprintHmac ?? finding.secretFingerprints?.[0] ?? null
+      const secretFingerprints = Array.from(
+        new Set(
+          [
+            ...(finding.secretFingerprints ?? []),
+            ...(finding.secretFingerprintHmac ? [finding.secretFingerprintHmac] : []),
+            ...allMatches.map((match) => match.fingerprintHmac),
+          ].filter(Boolean)
+        )
+      )
+      const fingerprint = secretFingerprints[0] ?? null
 
       return {
-        id: finding.id || randomUUID(),
+        id: randomUUID(),
         workspaceId: input.workspaceId,
         scanExecutionId: input.scanExecutionId,
         ruleId: finding.rule.id,
         ruleVersion: finding.rule.version,
         classification: finding.classification,
         severity: finding.severity,
-        title: titleResult.text,
+        title: titleResult.text.slice(0, MAX_FINDING_TITLE_LENGTH),
         summary: summaryResult.text,
         redactedEvidence: {
           ...evidenceResult.data,
+          ...(ruleEvidenceResult ? { redactedEvidence: ruleEvidenceResult.data } : {}),
+          findingKey: finding.id,
+          rule: {
+            id: finding.rule.id,
+            version: finding.rule.version,
+            sourceCitation: finding.rule.sourceCitation,
+            sourceEffectiveDate: finding.rule.sourceEffectiveDate,
+            jurisdiction: finding.rule.jurisdiction,
+            exclusions: [...finding.rule.exclusions],
+            evidenceBoundary: finding.rule.evidenceBoundary,
+          },
+          secretFingerprints,
           secretMatches: allMatches,
         },
         secretFingerprintHmac: fingerprint,

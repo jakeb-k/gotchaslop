@@ -241,6 +241,11 @@ export class SsrfProxyServer {
       }
     )
 
+    upstreamReq.once('socket', (socket) => {
+      socket.once('connect', () => {
+        upstreamReq.setTimeout(this.requestTimeoutMs)
+      })
+    })
     upstreamReq.on('timeout', () => { upstreamReq.destroy(new Error('Upstream request timeout')) })
     upstreamReq.on('error', (err) => {
       if (!res.headersSent && !res.destroyed) {

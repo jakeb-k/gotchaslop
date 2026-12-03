@@ -7,6 +7,7 @@ export interface PurgeScopeResult {
   found: boolean
   belongsToWorkspace: boolean
   artifactStorageKeys: string[]
+  scanExecutionIds?: string[]
 }
 
 export interface PurgeDeletionEventRecord {
@@ -64,6 +65,7 @@ export class LucidPurgeRepository implements PurgeRepository {
       found: true,
       belongsToWorkspace: true,
       artifactStorageKeys: artifactsRes.rows.map((item) => item.storage_key),
+      scanExecutionIds: [scanExecutionId],
     }
   }
 
@@ -80,6 +82,10 @@ export class LucidPurgeRepository implements PurgeRepository {
       return { found: true, belongsToWorkspace: false, artifactStorageKeys: [] }
     }
 
+    const executionsRes = await this.executor.rawQuery<{ id: string }>(
+      `SELECT id FROM scan_executions WHERE workspace_id = ? AND target_id = ?`,
+      [workspaceId, targetId]
+    )
     const artifactsRes = await this.executor.rawQuery<{ storage_key: string }>(
       `SELECT ar.storage_key
        FROM artifact_refs ar
@@ -91,6 +97,7 @@ export class LucidPurgeRepository implements PurgeRepository {
       found: true,
       belongsToWorkspace: true,
       artifactStorageKeys: artifactsRes.rows.map((item) => item.storage_key),
+      scanExecutionIds: executionsRes.rows.map((item) => item.id),
     }
   }
 
@@ -201,7 +208,12 @@ export class InMemoryPurgeRepository implements PurgeRepository {
     const keys = this.state.artifactRefs
       .filter((ref) => ref.workspaceId === workspaceId && ref.scanExecutionId === scanExecutionId)
       .map((ref) => ref.storageKey)
-    return { found: true, belongsToWorkspace: true, artifactStorageKeys: keys }
+    return {
+      found: true,
+      belongsToWorkspace: true,
+      artifactStorageKeys: keys,
+      scanExecutionIds: [scanExecutionId],
+    }
   }
 
   async inspectTargetScope(workspaceId: string, targetId: string): Promise<PurgeScopeResult> {
@@ -220,7 +232,12 @@ export class InMemoryPurgeRepository implements PurgeRepository {
     const keys = this.state.artifactRefs
       .filter((ref) => ref.workspaceId === workspaceId && execIds.has(ref.scanExecutionId))
       .map((ref) => ref.storageKey)
-    return { found: true, belongsToWorkspace: true, artifactStorageKeys: keys }
+    return {
+      found: true,
+      belongsToWorkspace: true,
+      artifactStorageKeys: keys,
+      scanExecutionIds: [...execIds],
+    }
   }
 
   async upsertDeletionEvent(input: UpsertDeletionEventInput): Promise<PurgeDeletionEventRecord> {

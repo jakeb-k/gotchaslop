@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { runAuPocAudit } from '@gotchaslop/audit-engine/runner'
 import {
   buildSecretFreeScanEmail,
   InMemoryScanCompletedMailer,
@@ -16,6 +17,7 @@ import {
 } from '../build/app/scans/drivers/lucid_audit_job_store.js'
 import { InMemoryAuditJobQueueStore } from '../build/app/scans/drivers/memory_audit_job_store.js'
 import { AuditWorkerLoop } from '../build/app/scans/services/audit_worker_loop.js'
+import { buildDefaultAuditProcessor } from '../build/app/scans/services/default_audit_processor.js'
 import {
   FindingPersistenceService,
   InMemoryFindingPersistenceRepository,
@@ -28,6 +30,10 @@ import {
   ScanCompletionService,
 } from '../build/app/scans/services/scan_completion_service.js'
 import {
+  InMemoryScanDispatchRepository,
+  ScanDispatchService,
+} from '../build/app/scans/services/scan_dispatch_service.js'
+import {
   InMemoryStaleLockReaperRepository,
   LucidStaleLockReaperRepository,
   StaleLockReaper,
@@ -37,6 +43,7 @@ import {
   InMemoryArtifactStore,
   S3CompatibleArtifactStore,
 } from '../build/app/scans/storage/artifact_store.js'
+import { TargetAuthorityGuard } from '../build/app/targets/services/target_authority_guard.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -1051,5 +1058,301 @@ describe('K07 Specialist Review Regression Fixes', () => {
     assert.equal(jobStarted, true)
     assert.equal(jobFinished, true)
     assert.equal(drainLoop.activeJobCount, 0)
+  })
+})
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function makeSyntheticEvidence(overrides = {}) {
+  return {
+    status: 'ok',
+    targetUrl: 'http://demo-vibe-saas:4173',
+    finalUrl: 'http://demo-vibe-saas:4173/',
+    statusCode: 200,
+    responseHeaders: { 'content-type': 'text/html' },
+    title: 'Vibe SaaS Demo',
+    renderedHtml:
+      '<html><body><h1>100% Free Forever</h1><form><input type="checkbox" checked /> Subscribe to marketing emails</form></body></html>',
+    domText: '100% Free Forever Subscribe to marketing emails',
+    scriptUrls: ['http://demo-vibe-saas:4173/assets/app.js'],
+    sourceMapUrls: [],
+    scriptChunks: [
+      {
+        url: 'http://demo-vibe-saas:4173/assets/app.js',
+        status: 200,
+        contentType: 'application/javascript',
+        body: `const stripe = "${RAW_STRIPE}"; const supa = "${RAW_JWT}";`,
+      },
+    ],
+    sourceMapChunks: [],
+    cookies: [
+      {
+        name: 'session_id',
+        value: 'super_secret_cookie_value_123456',
+        domain: 'demo-vibe-saas',
+        path: '/',
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+      },
+    ],
+    localStorage: { authToken: RAW_JWT },
+    sessionStorage: {},
+    thirdPartyRequests: [
+      {
+        url: 'https://www.google-analytics.com/g/collect?v=2',
+        resourceType: 'fetch',
+        method: 'POST',
+        status: 200,
+      },
+    ],
+    blockedRequests: [],
+    axeFindings: [],
+    ...overrides,
+  }
+}
+
+describe('K07 G1 Final Review Blocker Regression Tests', () => {
+  it('generates valid Postgres UUIDs for runAuPocAudit findings while preserving findingKey, secretFingerprints, and rule provenance', async () => {
+    const audit = runAuPocAudit({
+      evidence: makeSyntheticEvidence(),
+      targetId: '22222222-2222-4222-8222-222222222222',
+      serverKey: TEST_HMAC_KEY,
+      privacyPageStatus: 404,
+      repoConnected: false,
+    })
+
+    assert.equal(audit.status, 'completed')
+    assert.ok(audit.findings.length >= 2, 'Expected real AU PoC rules to emit findings')
+
+    const secretFinding = audit.findings.find(
+      (f) => Array.isArray(f.secretFingerprints) && f.secretFingerprints.length >= 2
+    )
+    assert.ok(secretFinding, 'Expected a secret-leak finding with multiple secretFingerprints')
+    assert.ok(!UUID_REGEX.test(secretFinding.id), 'Audit engine finding.id should be a non-UUID key')
+
+    const longTitleFinding = {
+      ...audit.findings[0],
+      title: 'A'.repeat(320),
+    }
+
+    const repo = new InMemoryFindingPersistenceRepository()
+    const service = new FindingPersistenceService(repo)
+    const persisted = await service.persistFindings({
+      workspaceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      scanExecutionId: '11111111-1111-4111-8111-111111111111',
+      targetId: '22222222-2222-4222-8222-222222222222',
+      findings: [...audit.findings, longTitleFinding],
+      redactionServerKey: TEST_HMAC_KEY,
+    })
+
+    assert.equal(persisted.length, audit.findings.length + 1)
+    for (const row of persisted) {
+      assert.match(row.id, UUID_REGEX, `Expected valid UUID id, got ${row.id}`)
+      assert.ok(row.title.length <= 255, `Expected title <= 255 chars, got ${row.title.length}`)
+      assert.ok(typeof row.redactedEvidence.findingKey === 'string' && row.redactedEvidence.findingKey.length > 0)
+      const ruleMeta = row.redactedEvidence.rule
+      assert.ok(ruleMeta && typeof ruleMeta === 'object')
+      assert.equal(ruleMeta.id, row.ruleId)
+      assert.equal(ruleMeta.version, row.ruleVersion)
+      assert.ok(typeof ruleMeta.sourceCitation === 'string' && ruleMeta.sourceCitation.length > 0)
+      assert.ok(typeof ruleMeta.sourceEffectiveDate === 'string')
+      assert.equal(ruleMeta.jurisdiction, 'AU')
+      assert.ok(Array.isArray(ruleMeta.exclusions))
+      assert.ok(typeof ruleMeta.evidenceBoundary === 'string')
+      assert.ok(Array.isArray(row.redactedEvidence.secretFingerprints))
+    }
+
+    const persistedSecretRow = persisted.find(
+      (row) => row.redactedEvidence.findingKey === secretFinding.id
+    )
+    assert.ok(persistedSecretRow)
+    assert.ok(
+      persistedSecretRow.redactedEvidence.secretFingerprints.length >=
+        secretFinding.secretFingerprints.length
+    )
+    for (const fp of secretFinding.secretFingerprints) {
+      assert.ok(persistedSecretRow.redactedEvidence.secretFingerprints.includes(fp))
+    }
+    assert.ok(persistedSecretRow.redactedEvidence.redactedEvidence)
+  })
+
+  it('buildDefaultAuditProcessor mints dev showcase harness, probes /privacy, runs runAuPocAudit, persists findings, and returns real counts', async () => {
+    const artifactStore = new InMemoryArtifactStore()
+    const findingRepo = new InMemoryFindingPersistenceRepository()
+    const findingPersistence = new FindingPersistenceService(findingRepo)
+
+    let capturedCollectorOptions = null
+    let probedPrivacyUrl = null
+    let probedPrivacyOptions = null
+    let auditCalled = false
+
+    const processor = buildDefaultAuditProcessor(artifactStore, findingPersistence, {
+      nodeEnv: 'development',
+      redactionServerKey: TEST_HMAC_KEY,
+      dnsLookupFn: async () => [{ address: '127.0.0.1', family: 4 }],
+      collectUrlFn: async (_url, opts) => {
+        capturedCollectorOptions = opts ?? null
+        return makeSyntheticEvidence()
+      },
+      safeFetchFn: async (url, opts) => {
+        probedPrivacyUrl = url
+        probedPrivacyOptions = opts ?? null
+        return {
+          url,
+          finalUrl: url,
+          status: 404,
+          headers: {},
+          body: 'Not Found',
+          pinnedIp: '127.0.0.1',
+          redirectCount: 0,
+        }
+      },
+      runAuPocAuditFn: (input) => {
+        auditCalled = true
+        return runAuPocAudit(input)
+      },
+    })
+
+    const result = await processor({
+      id: 'job-proc-1',
+      workspaceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      scanExecutionId: '11111111-1111-4111-8111-111111111111',
+      payload: makeJobPayload({ targetUrl: 'http://demo-vibe-saas:4173' }),
+      attempts: 1,
+      maxAttempts: 3,
+      lockedAt: new Date(),
+      lockedBy: 'worker-1',
+    })
+
+    assert.equal(auditCalled, true)
+    assert.equal(result.targetStatus, 'completed')
+    assert.ok(capturedCollectorOptions?.proxyOptions?.harnessToken)
+    assert.ok(capturedCollectorOptions?.proxyOptions?.harnessSecret)
+    assert.equal(probedPrivacyUrl, 'http://demo-vibe-saas:4173/privacy')
+    assert.ok(probedPrivacyOptions?.harnessToken)
+    assert.ok(findingRepo.findings.length > 0, 'Expected findings to be persisted')
+    assert.equal(findingRepo.artifactRefs.length, 1)
+
+    const totalByClass = Object.values(result.countsByClassification).reduce((a, b) => a + b, 0)
+    const totalBySeverity = Object.values(result.countsBySeverity).reduce((a, b) => a + b, 0)
+    assert.equal(totalByClass, findingRepo.findings.length)
+    assert.equal(totalBySeverity, findingRepo.findings.length)
+    assert.equal(result.summaryExtra?.privacyPageStatus, 404)
+  })
+
+  it('wires POST /targets/:id/scans and ScanDispatchService enforces TargetAuthorityGuard before enqueueing', async () => {
+    const routesSource = readFileSync(path.join(webRoot, 'start', 'routes.ts'), 'utf8')
+    const controllerSource = readFileSync(
+      path.join(webRoot, 'app', 'scans', 'controllers', 'scans_controller.ts'),
+      'utf8'
+    )
+    assert.match(
+      routesSource,
+      /router\.post\('\/targets\/:id\/scans',\s*\[ScansController,\s*'store'\]\)\.use\(scanDispatchThrottle\)/
+    )
+    assert.doesNotMatch(controllerSource, /playwright/)
+
+    const wsId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const showcaseTargetId = '22222222-2222-4222-8222-222222222222'
+    const unverifiedExternalId = '33333333-3333-4333-8333-333333333333'
+    const targets = new Map([
+      [
+        showcaseTargetId,
+        {
+          id: showcaseTargetId,
+          workspaceId: wsId,
+          url: 'http://demo-vibe-saas:4173',
+          kind: 'synthetic_showcase',
+          verificationStatus: 'pre_authorized',
+          demoSlug: 'demos/vibe-saas-broken',
+        },
+      ],
+      [
+        unverifiedExternalId,
+        {
+          id: unverifiedExternalId,
+          workspaceId: wsId,
+          url: 'https://example.com',
+          kind: 'external_url',
+          verificationStatus: 'unverified',
+          demoSlug: null,
+        },
+      ],
+    ])
+    const guard = new TargetAuthorityGuard(
+      {
+        async findTargetById(id) {
+          return targets.get(id) ?? null
+        },
+        async listVerificationsForTarget() {
+          return []
+        },
+      },
+      { externalOnboardingEnabled: false }
+    )
+    const dispatchRepo = new InMemoryScanDispatchRepository()
+    const memQueue = new InMemoryAuditJobQueueStore()
+    const queueDriver = new DatabaseQueueDriver(memQueue, { redactionServerKey: TEST_HMAC_KEY })
+    const dispatcher = new ScanDispatchService(guard, dispatchRepo, queueDriver)
+
+    // Unauthorized external target fails closed without creating execution or job
+    const denied = await dispatcher.dispatchScan({
+      workspaceId: wsId,
+      targetId: unverifiedExternalId,
+      jurisdiction: 'AU',
+    })
+    assert.equal(denied.ok, false)
+    assert.equal(denied.status, 403)
+    assert.equal(denied.error, 'unverified_external_target')
+    assert.equal(dispatchRepo.executions.length, 0)
+    assert.equal(memQueue.jobs.size, 0)
+
+    // Authorized showcase target creates queued scan_execution and enqueues job
+    const accepted = await dispatcher.dispatchScan({
+      workspaceId: wsId,
+      targetId: showcaseTargetId,
+    })
+    assert.equal(accepted.ok, true)
+    assert.equal(accepted.status, 'queued')
+    assert.match(accepted.scanExecutionId, UUID_REGEX)
+    assert.match(accepted.jobId, UUID_REGEX)
+    assert.equal(dispatchRepo.executions.length, 1)
+    assert.equal(dispatchRepo.executions[0].jurisdiction, 'AU')
+    assert.equal(memQueue.jobs.size, 1)
+
+    // PurgeService cancels active queued job before deleting S3/DB records
+    const cancelledIds = []
+    const artifactStore = new InMemoryArtifactStore()
+    const purgeState = {
+      targets: new Map([[showcaseTargetId, { id: showcaseTargetId, workspaceId: wsId }]]),
+      scanExecutions: new Map([
+        [
+          accepted.scanExecutionId,
+          { id: accepted.scanExecutionId, workspaceId: wsId, targetId: showcaseTargetId },
+        ],
+      ]),
+      artifactRefs: [],
+      findings: [],
+      auditJobs: [
+        { id: accepted.jobId, workspaceId: wsId, scanExecutionId: accepted.scanExecutionId },
+      ],
+      deletionEvents: [],
+    }
+    const purgeService = new PurgeService(new InMemoryPurgeRepository(purgeState), artifactStore, {
+      queueDriver: {
+        async cancel(scanExecutionId) {
+          cancelledIds.push(scanExecutionId)
+          await queueDriver.cancel(scanExecutionId)
+        },
+      },
+    })
+    const purgeOutcome = await purgeService.purgeScan({
+      workspaceId: wsId,
+      scanExecutionId: accepted.scanExecutionId,
+    })
+    assert.equal(purgeOutcome.ok, true)
+    assert.deepEqual(cancelledIds, [accepted.scanExecutionId])
+    assert.equal(memQueue.jobs.get(accepted.jobId)?.status, 'cancelled')
   })
 })

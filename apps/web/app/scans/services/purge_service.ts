@@ -1,4 +1,5 @@
 import type { DeletionResourceType } from '#models/deletion_event'
+import type { AuditQueueDriver } from '../drivers/audit_queue_driver.js'
 import { createArtifactStoreFromEnv, type ArtifactStore } from '../storage/artifact_store.js'
 import {
   LucidPurgeRepository,
@@ -20,6 +21,7 @@ export interface PurgeOutcome {
 
 export interface PurgeServiceOptions {
   backupRetentionDays?: number
+  queueDriver?: Pick<AuditQueueDriver, 'cancel'>
 }
 
 /**
@@ -28,6 +30,7 @@ export interface PurgeServiceOptions {
  */
 export class PurgeService {
   private readonly backupRetentionDays: number
+  private readonly queueDriver?: Pick<AuditQueueDriver, 'cancel'>
 
   constructor(
     private readonly repository: PurgeRepository = new LucidPurgeRepository(),
@@ -35,6 +38,7 @@ export class PurgeService {
     options: PurgeServiceOptions = {}
   ) {
     this.backupRetentionDays = options.backupRetentionDays ?? DEFAULT_BACKUP_RETENTION_DAYS
+    this.queueDriver = options.queueDriver
   }
 
   async purgeScan(input: { workspaceId: string; scanExecutionId: string }): Promise<PurgeOutcome> {
@@ -58,6 +62,21 @@ export class PurgeService {
       scope,
       deleteDbRecords: () => this.repository.deleteTargetRecords(input.workspaceId, input.targetId),
     })
+  }
+
+  private async cancelActiveJobs(
+    resourceType: DeletionResourceType,
+    resourceId: string,
+    scope: PurgeScopeResult
+  ): Promise<void> {
+    if (!this.queueDriver) {
+      return
+    }
+    const executionIds =
+      scope.scanExecutionIds ?? (resourceType === 'scan_execution' ? [resourceId] : [])
+    for (const scanExecutionId of executionIds) {
+      await this.queueDriver.cancel(scanExecutionId)
+    }
   }
 
   private async executePurge(params: {
@@ -98,6 +117,8 @@ export class PurgeService {
       backupExpiryAt,
       completedAt: null,
     })
+
+    await this.cancelActiveJobs(params.resourceType, params.resourceId, params.scope)
 
     const deleteResult = await this.artifactStore.deleteObjects(params.scope.artifactStorageKeys)
     if (deleteResult.failedKeys.length > 0) {

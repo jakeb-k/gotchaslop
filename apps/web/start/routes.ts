@@ -14,6 +14,7 @@ const HealthController = () => import('#controllers/health_controller')
 const SessionController = () => import('../app/auth/controllers/session_controller.js')
 const TargetsController = () => import('../app/targets/controllers/targets_controller.js')
 const ScansController = () => import('../app/scans/controllers/scans_controller.js')
+const GithubWizardController = () => import('../app/github/controllers/github_wizard_controller.js')
 
 router.get('/', [HomeController, 'index'])
 router.get('/health', [HealthController, 'index'])
@@ -40,5 +41,15 @@ router
     router
       .post('/targets/:id/authorize', [TargetsController, 'authorizeScan'])
       .use(scanDispatchThrottle)
+    router.post('/targets/:id/scans', [ScansController, 'store']).use(scanDispatchThrottle)
+    router.get('/github/wizard/state', [GithubWizardController, 'state'])
+    router
+      .post('/github/wizard/oauth/verify', [GithubWizardController, 'verifyOAuth'])
+      .use(verificationThrottle)
+    router
+      .post('/github/wizard/install', [GithubWizardController, 'install'])
+      .use(verificationThrottle)
+    router.get('/github/wizard/repos', [GithubWizardController, 'repos'])
+    router.post('/github/wizard/link', [GithubWizardController, 'link']).use(verificationThrottle)
   })
   .use(middleware.auth())

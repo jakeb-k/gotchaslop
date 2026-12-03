@@ -56,7 +56,7 @@ const DEFAULT_SECRET_PATTERNS: readonly SecretPatternRule[] = [
 ]
 
 const SENSITIVE_KEY_PATTERN =
-  /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|password|passwd|secret|access_?token|refresh_?token|api_?key|private_?key)$/i
+  /^(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|password|passwd|secret|access_?token|refresh_?token|auth_?token|id_?token|session_?token|session_?id|api_?key|private_?key)$/i
 
 const SENSITIVE_HEADER_KEYS = new Set([
   'authorization',
