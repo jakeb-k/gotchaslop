@@ -3,6 +3,7 @@ import type {
   GitHubProviderAdapter,
   GitHubProviderRepo,
   MintedInstallationToken,
+  MintedPrWriteToken,
   OperatorRepoPermissionLevel,
   OperatorRepoPermissionResult,
   VerifiedAppInstallation,
@@ -11,14 +12,17 @@ import type {
 import {
   assertNoWorkflowsWritePermission,
   buildAnalysisTokenPermissions,
+  buildPrWriteTokenPermissions,
   type DowngradedAnalysisPermissions,
   type GitHubPermissionMap,
+  type PrWriteTokenPermissions,
 } from './github_token_policy.js'
 
 export type {
   GitHubProviderAdapter,
   GitHubProviderRepo,
   MintedInstallationToken,
+  MintedPrWriteToken,
   OperatorRepoPermissionLevel,
   OperatorRepoPermissionResult,
   VerifiedAppInstallation,
@@ -58,6 +62,11 @@ export class SandboxGitHubProviderAdapter implements GitHubProviderAdapter {
     installationId: string
     repositories: string[]
     permissions: DowngradedAnalysisPermissions
+  }> = []
+  readonly mintedPrWriteRequests: Array<{
+    installationId: string
+    repositories: string[]
+    permissions: PrWriteTokenPermissions
   }> = []
 
   constructor(seed: SandboxAdapterSeed = {}) {
@@ -139,6 +148,25 @@ export class SandboxGitHubProviderAdapter implements GitHubProviderAdapter {
     return {
       token: `ghs_sandbox_readonly_${randomBytes(12).toString('hex')}`,
       permissions: downgraded,
+      repositories: [...input.repositories],
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    }
+  }
+
+  async mintScopedPrWriteToken(input: {
+    installationId: string
+    repositories: string[]
+    permissions?: GitHubPermissionMap
+  }): Promise<MintedPrWriteToken> {
+    const prPerms = buildPrWriteTokenPermissions(input.permissions)
+    this.mintedPrWriteRequests.push({
+      installationId: input.installationId,
+      repositories: [...input.repositories],
+      permissions: prPerms,
+    })
+    return {
+      token: `ghs_sandbox_pr_write_${randomBytes(12).toString('hex')}`,
+      permissions: prPerms,
       repositories: [...input.repositories],
       expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     }

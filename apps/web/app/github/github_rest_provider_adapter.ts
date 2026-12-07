@@ -1,8 +1,13 @@
 import { createSign } from 'node:crypto'
+import {
+  assertSafeGitHubApiBaseUrl,
+  assertSafeGitHubPathSegment,
+} from '@gotchaslop/audit-engine/remediation'
 import type {
   GitHubProviderAdapter,
   GitHubProviderRepo,
   MintedInstallationToken,
+  MintedPrWriteToken,
   OperatorRepoPermissionLevel,
   OperatorRepoPermissionResult,
   VerifiedAppInstallation,
@@ -11,6 +16,7 @@ import type {
 import {
   assertNoWorkflowsWritePermission,
   buildAnalysisTokenPermissions,
+  buildPrWriteTokenPermissions,
   type GitHubPermissionMap,
 } from './github_token_policy.js'
 
@@ -19,6 +25,7 @@ export interface GitHubRestAdapterConfig {
   appPrivateKeyPem: string
   apiBaseUrl?: string
   timeoutMs?: number
+  allowInsecureLocalhostForTests?: boolean
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000
@@ -33,7 +40,9 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
   private readonly timeoutMs: number
 
   constructor(private readonly config: GitHubRestAdapterConfig) {
-    this.apiBaseUrl = (config.apiBaseUrl ?? 'https://api.github.com').replace(/\/+$/, '')
+    this.apiBaseUrl = assertSafeGitHubApiBaseUrl(config.apiBaseUrl ?? 'https://api.github.com', {
+      allowInsecureLocalhostForTests: config.allowInsecureLocalhostForTests,
+    })
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 
@@ -52,6 +61,7 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
 
   async verifyOAuthToken(input: { accessToken: string }): Promise<VerifiedOAuthIdentity> {
     const res = await fetch(`${this.apiBaseUrl}/user`, {
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${input.accessToken}`,
         Accept: 'application/vnd.github+json',
@@ -76,8 +86,11 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
   }
 
   async verifyAppInstallation(input: { installationId: string }): Promise<VerifiedAppInstallation> {
-    const installationId = encodeURIComponent(input.installationId)
+    const installationId = encodeURIComponent(
+      assertSafeGitHubPathSegment(input.installationId, 'installationId')
+    )
     const res = await fetch(`${this.apiBaseUrl}/app/installations/${installationId}`, {
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${this.buildAppJwt()}`,
         Accept: 'application/vnd.github+json',
@@ -108,10 +121,13 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
     installationId: string
     accessToken: string
   }): Promise<GitHubProviderRepo[]> {
-    const installationId = encodeURIComponent(input.installationId)
+    const installationId = encodeURIComponent(
+      assertSafeGitHubPathSegment(input.installationId, 'installationId')
+    )
     const res = await fetch(
       `${this.apiBaseUrl}/user/installations/${installationId}/repositories`,
       {
+        redirect: 'error',
         headers: {
           Authorization: `Bearer ${input.accessToken}`,
           Accept: 'application/vnd.github+json',
@@ -152,11 +168,14 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
     owner: string
     repo: string
   }): Promise<OperatorRepoPermissionResult> {
-    const owner = encodeURIComponent(input.owner)
-    const repo = encodeURIComponent(input.repo)
-    const operatorLogin = encodeURIComponent(input.operatorLogin)
+    const owner = encodeURIComponent(assertSafeGitHubPathSegment(input.owner, 'owner'))
+    const repo = encodeURIComponent(assertSafeGitHubPathSegment(input.repo, 'repo'))
+    const operatorLogin = encodeURIComponent(
+      assertSafeGitHubPathSegment(input.operatorLogin, 'operatorLogin')
+    )
     const url = `${this.apiBaseUrl}/repos/${owner}/${repo}/collaborators/${operatorLogin}/permission`
     const res = await fetch(url, {
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${input.accessToken}`,
         Accept: 'application/vnd.github+json',
@@ -186,11 +205,14 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
       ...(input.repositories.length > 0 ? { repositories: input.repositories } : {}),
       permissions: downgraded,
     }
-    const installationId = encodeURIComponent(input.installationId)
+    const installationId = encodeURIComponent(
+      assertSafeGitHubPathSegment(input.installationId, 'installationId')
+    )
     const res = await fetch(
       `${this.apiBaseUrl}/app/installations/${installationId}/access_tokens`,
       {
         method: 'POST',
+        redirect: 'error',
         headers: {
           Authorization: `Bearer ${this.buildAppJwt()}`,
           Accept: 'application/vnd.github+json',
@@ -209,6 +231,47 @@ export class GitHubRestProviderAdapter implements GitHubProviderAdapter {
     return {
       token: data.token,
       permissions: downgraded,
+      repositories: [...input.repositories],
+      expiresAt: data.expires_at,
+    }
+  }
+
+  async mintScopedPrWriteToken(input: {
+    installationId: string
+    repositories: string[]
+    permissions?: GitHubPermissionMap
+  }): Promise<MintedPrWriteToken> {
+    const prPerms = buildPrWriteTokenPermissions(input.permissions)
+    const body = {
+      ...(input.repositories.length > 0 ? { repositories: input.repositories } : {}),
+      permissions: prPerms,
+    }
+    const installationId = encodeURIComponent(
+      assertSafeGitHubPathSegment(input.installationId, 'installationId')
+    )
+    const res = await fetch(
+      `${this.apiBaseUrl}/app/installations/${installationId}/access_tokens`,
+      {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          Authorization: `Bearer ${this.buildAppJwt()}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      }
+    )
+    if (!res.ok) {
+      await res.body?.cancel()
+      throw new Error('github_mint_pr_token_failed')
+    }
+    const data = (await res.json()) as { token: string; expires_at: string }
+    return {
+      token: data.token,
+      permissions: prPerms,
       repositories: [...input.repositories],
       expiresAt: data.expires_at,
     }

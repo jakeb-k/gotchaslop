@@ -419,12 +419,13 @@ describe('K08 3-Step GitHub App Wizard & Token Policy (C07 / SC-12 & SC-21)', ()
     }
 
     try {
-      const verified = await adapter.verifyAppInstallation({ installationId: '../evil?x=1#frag' })
-      assert.equal(verified.installationId, '77')
-      assert.equal(
-        calls[0].url,
-        'https://api.github.test/app/installations/..%2Fevil%3Fx%3D1%23frag'
+      await assert.rejects(
+        () => adapter.verifyAppInstallation({ installationId: '../evil?x=1#frag' }),
+        /Invalid GitHub path segment/i
       )
+      const verified = await adapter.verifyAppInstallation({ installationId: '77' })
+      assert.equal(verified.installationId, '77')
+      assert.equal(calls[0].url, 'https://api.github.test/app/installations/77')
       assert.ok(calls[0].init?.signal instanceof AbortSignal)
 
       // Verify RS256 JWT signature using the RSA public key
@@ -442,27 +443,45 @@ describe('K08 3-Step GitHub App Wizard & Token Policy (C07 / SC-12 & SC-21)', ()
       verifier.end()
       assert.equal(verifier.verify(publicKey, Buffer.from(sigB64, 'base64url')), true)
 
-      // listInstallationRepos uses user OAuth token on /user/installations/:id/repositories
+      // listInstallationRepos rejects traversal/slash segments and uses user OAuth token on valid IDs
+      await assert.rejects(
+        () =>
+          adapter.listInstallationRepos({
+            installationId: 'inst/99',
+            accessToken: 'gho_user_token_123',
+          }),
+        /Invalid GitHub path segment/i
+      )
       const repos = await adapter.listInstallationRepos({
-        installationId: 'inst/99',
+        installationId: '99',
         accessToken: 'gho_user_token_123',
       })
       assert.equal(repos.length, 1)
-      assert.equal(calls[1].url, 'https://api.github.test/user/installations/inst%2F99/repositories')
+      assert.equal(calls[1].url, 'https://api.github.test/user/installations/99/repositories')
       assert.equal(calls[1].init?.headers?.Authorization, 'Bearer gho_user_token_123')
       assert.ok(calls[1].init?.signal instanceof AbortSignal)
 
-      // checkUserRepoPermission encodes all segments and cancels body on non-OK response
+      // checkUserRepoPermission rejects unsafe segments and cancels body on non-OK response
+      await assert.rejects(
+        () =>
+          adapter.checkUserRepoPermission({
+            accessToken: 'gho_user_token_123',
+            owner: 'org/a',
+            repo: 'repo?b',
+            operatorLogin: 'user#c',
+          }),
+        /Invalid GitHub/i
+      )
       const perm = await adapter.checkUserRepoPermission({
         accessToken: 'gho_user_token_123',
-        owner: 'org/a',
-        repo: 'repo?b',
-        operatorLogin: 'user#c',
+        owner: 'org-a',
+        repo: 'repo-b',
+        operatorLogin: 'user-c',
       })
       assert.deepEqual(perm, { allowed: false, permission: 'none' })
       assert.equal(
         calls[2].url,
-        'https://api.github.test/repos/org%2Fa/repo%3Fb/collaborators/user%23c/permission'
+        'https://api.github.test/repos/org-a/repo-b/collaborators/user-c/permission'
       )
       assert.ok(calls[2].init?.signal instanceof AbortSignal)
       assert.equal(canceledBodies, 1)

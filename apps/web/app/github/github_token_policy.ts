@@ -7,8 +7,20 @@ export type DowngradedAnalysisPermissions = {
   readonly metadata: 'read'
 }
 
+export type PrWriteTokenPermissions = {
+  readonly contents: 'write'
+  readonly pull_requests: 'write'
+  readonly metadata: 'read'
+}
+
 export const ANALYSIS_TOKEN_PERMISSIONS: DowngradedAnalysisPermissions = Object.freeze({
   contents: 'read',
+  metadata: 'read',
+})
+
+export const PR_WRITE_TOKEN_PERMISSIONS: PrWriteTokenPermissions = Object.freeze({
+  contents: 'write',
+  pull_requests: 'write',
   metadata: 'read',
 })
 
@@ -19,7 +31,9 @@ export const GITHUB_APP_INSTALL_PERMISSIONS = Object.freeze({
 } as const)
 
 export type GitHubTokenPolicyErrorCode =
-  'forbidden_workflows_write_permission' | 'forbidden_analysis_permission'
+  | 'forbidden_workflows_write_permission'
+  | 'forbidden_analysis_permission'
+  | 'forbidden_pr_write_permission'
 
 export class ForbiddenGitHubPermissionError extends Error {
   readonly code: GitHubTokenPolicyErrorCode
@@ -70,6 +84,37 @@ export function buildAnalysisTokenPermissions(
   }
 
   return ANALYSIS_TOKEN_PERMISSIONS
+}
+
+/**
+ * Enforces least-privilege Fix PR creation permissions (`contents: write`,
+ * `pull_requests: write`, `metadata: read`) and rejects `workflows: write` or
+ * any admin/unexpected scope.
+ */
+export function buildPrWriteTokenPermissions(
+  requested?: GitHubPermissionMap
+): PrWriteTokenPermissions {
+  if (!requested) {
+    return PR_WRITE_TOKEN_PERMISSIONS
+  }
+
+  assertNoWorkflowsWritePermission(requested)
+
+  for (const [scope, level] of Object.entries(requested)) {
+    if (level === undefined) continue
+    const allowed =
+      (scope === 'contents' && level === 'write') ||
+      (scope === 'pull_requests' && level === 'write') ||
+      (scope === 'metadata' && level === 'read')
+    if (!allowed) {
+      throw new ForbiddenGitHubPermissionError(
+        'forbidden_pr_write_permission',
+        `PR write tokens only permit contents: write, pull_requests: write, metadata: read; rejected "${scope}: ${level}".`
+      )
+    }
+  }
+
+  return PR_WRITE_TOKEN_PERMISSIONS
 }
 
 export function isExternalGitHubOnboardingEnabled(

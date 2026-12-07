@@ -19,6 +19,8 @@ const ScansController = () => import('../app/scans/controllers/scans_controller.
 const GithubWizardController = () => import('../app/github/controllers/github_wizard_controller.js')
 const DispositionsController = () =>
   import('../app/dispositions/controllers/dispositions_controller.js')
+const RemediationsController = () =>
+  import('../app/remediations/controllers/remediations_controller.js')
 
 router.get('/', [HomeController, 'index'])
 router.get('/health', [HealthController, 'index'])
@@ -41,6 +43,11 @@ router
     router.get('/audits/scans/:id', [AuditsController, 'dossier'])
     router.get('/findings/:id/dispositions', [DispositionsController, 'index'])
     router.post('/findings/:id/dispositions', [DispositionsController, 'store'])
+    router.get('/findings/:id/remediations', [RemediationsController, 'index'])
+    router.post('/findings/:id/remediations/plan', [RemediationsController, 'plan'])
+    router
+      .post('/findings/:id/remediations/pr', [RemediationsController, 'createPr'])
+      .use(scanDispatchThrottle)
     router.get('/targets', [TargetsController, 'index'])
     router.post('/targets', [TargetsController, 'store'])
     router.get('/targets/:id', [TargetsController, 'show'])

@@ -32,6 +32,12 @@ export default class RemediationPlan extends BaseModel {
   declare prUrl: string | null
 
   @column()
+  declare prNumber: number | null
+
+  @column()
+  declare branchName: string | null
+
+  @column()
   declare builderPrompt: string
 
   @column({

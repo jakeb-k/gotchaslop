@@ -199,8 +199,8 @@ export function summarizeFixPrs(plans: readonly StoredRemediationPlanRecord[]): 
   let mergedCount = 0
   let latestPrUrl: string | null = null
   for (const plan of plans) {
-    if (plan.status === 'draft') draftCount += 1
-    else if (plan.status === 'ready') readyCount += 1
+    if (plan.status === 'draft' || plan.status === 'draft_pr_opened') draftCount += 1
+    else if (plan.status === 'ready' || plan.status === 'planned') readyCount += 1
     else if (plan.status === 'pr_opened') prOpenedCount += 1
     else if (plan.status === 'merged') mergedCount += 1
     if (!latestPrUrl) {

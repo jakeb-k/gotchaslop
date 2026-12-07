@@ -1,4 +1,8 @@
-import type { DowngradedAnalysisPermissions, GitHubPermissionMap } from './github_token_policy.js'
+import type {
+  DowngradedAnalysisPermissions,
+  GitHubPermissionMap,
+  PrWriteTokenPermissions,
+} from './github_token_policy.js'
 
 export interface VerifiedOAuthIdentity {
   login: string
@@ -38,6 +42,13 @@ export interface MintedInstallationToken {
   expiresAt: string
 }
 
+export interface MintedPrWriteToken {
+  token: string
+  permissions: PrWriteTokenPermissions
+  repositories: string[]
+  expiresAt: string
+}
+
 export interface GitHubProviderAdapter {
   verifyOAuthToken(input: { accessToken: string }): Promise<VerifiedOAuthIdentity>
   verifyAppInstallation(input: {
@@ -59,4 +70,9 @@ export interface GitHubProviderAdapter {
     repositories: string[]
     permissions?: GitHubPermissionMap
   }): Promise<MintedInstallationToken>
+  mintScopedPrWriteToken(input: {
+    installationId: string
+    repositories: string[]
+    permissions?: GitHubPermissionMap
+  }): Promise<MintedPrWriteToken>
 }
