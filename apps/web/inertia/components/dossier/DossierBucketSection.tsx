@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { router } from '@inertiajs/react'
 import type {
   BlockedControlItemDto,
   DispositionSummaryDto,
   DossierBucketKey,
   DossierFindingItemDto,
 } from '../../../app/audits/types.js'
+import { KeyRotationAttestationPanel } from '../../features/remediations/KeyRotationAttestationPanel.js'
+import { RemediationDrawer } from '../../features/remediations/RemediationDrawer.js'
 import {
   ClassificationBadge,
   DispositionBadge,
@@ -58,9 +61,38 @@ function FindingMetadata({ finding }: { finding: DossierFindingItemDto }) {
   )
 }
 
-function FindingCard({ finding }: { finding: DossierFindingItemDto }) {
+function FindingReviewHistory({ dispositions }: { dispositions: DispositionSummaryDto[] }) {
+  if (dispositions.length === 0) return null
+  return (
+    <div className="mt-4 border-t border-slate-800 pt-3">
+      <p className="text-xs font-semibold text-slate-200">Review History</p>
+      <ul className="mt-1.5 space-y-1 text-xs text-slate-300">
+        {dispositions.map((item) => (
+          <li key={item.id}>
+            <span className="font-semibold text-slate-100">
+              {formatDispositionLabel(item.disposition)}
+            </span>
+            : {item.rationale}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function FindingCard({
+  finding,
+  targetId,
+}: {
+  finding: DossierFindingItemDto
+  targetId?: string
+}) {
   const [dispositions, setDispositions] = useState<DispositionSummaryDto[]>(finding.dispositions)
   const latest = dispositions[0] ?? null
+
+  useEffect(() => {
+    setDispositions(finding.dispositions)
+  }, [finding.dispositions])
 
   return (
     <article className="rounded-xl border border-slate-700 bg-slate-900 p-5">
@@ -86,13 +118,20 @@ function FindingCard({ finding }: { finding: DossierFindingItemDto }) {
       )}
       <FindingMetadata finding={finding} />
 
+      <RemediationDrawer
+        finding={finding}
+        onPlanUpdated={() => {
+          router.reload({ only: ['buckets', 'fixPrSummary'] })
+        }}
+      />
+
       {finding.remediationPlan?.prUrl && (
         <p className="mt-3 text-sm">
           <a
             href={finding.remediationPlan.prUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-9 items-center font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+            className="inline-flex min-h-10 items-center font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
           >
             View Fix PR ({formatRemediationStatus(finding.remediationPlan.status)})
             <span className="sr-only"> (opens in new tab)</span>
@@ -100,21 +139,20 @@ function FindingCard({ finding }: { finding: DossierFindingItemDto }) {
         </p>
       )}
 
-      {dispositions.length > 0 && (
-        <div className="mt-4 border-t border-slate-800 pt-3">
-          <p className="text-xs font-semibold text-slate-200">Review History</p>
-          <ul className="mt-1.5 space-y-1 text-xs text-slate-300">
-            {dispositions.map((item) => (
-              <li key={item.id}>
-                <span className="font-semibold text-slate-100">
-                  {formatDispositionLabel(item.disposition)}
-                </span>
-                : {item.rationale}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {finding.secretFingerprintHmac && targetId && (
+        <KeyRotationAttestationPanel
+          targetId={targetId}
+          findingId={finding.id}
+          secretFingerprintHmac={finding.secretFingerprintHmac}
+          secretFingerprints={finding.secretFingerprints}
+          initiallyAttested={finding.rotationAttested}
+          onAttested={() => {
+            router.reload({ only: ['buckets', 'pendingKeyRotationsCount', 'rerunDiff'] })
+          }}
+        />
       )}
+
+      <FindingReviewHistory dispositions={dispositions} />
 
       <DispositionForm
         findingId={finding.id}
@@ -130,6 +168,7 @@ interface DossierBucketSectionProps {
   title: string
   description: string
   emptyMessage: string
+  targetId?: string
   findings?: DossierFindingItemDto[]
   blockedItems?: BlockedControlItemDto[]
 }
@@ -139,6 +178,7 @@ export function DossierBucketSection({
   title,
   description,
   emptyMessage,
+  targetId,
   findings = [],
   blockedItems = [],
 }: DossierBucketSectionProps) {
@@ -188,7 +228,7 @@ export function DossierBucketSection({
       ) : (
         <div className="mt-4 space-y-4">
           {findings.map((finding) => (
-            <FindingCard key={finding.id} finding={finding} />
+            <FindingCard key={finding.id} finding={finding} targetId={targetId} />
           ))}
         </div>
       )}

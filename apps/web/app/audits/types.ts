@@ -92,12 +92,50 @@ export type DispositionSummaryDto = {
   createdAt: string
 }
 
+export type ProposedRegressionTestDto = {
+  path: string
+  runner: string
+  description: string
+  content: string
+}
+
 export type RemediationSummaryDto = {
   id: string
   status: string
   confidenceLevel: string
   regressionRiskTier: string
   prUrl: string | null
+  prNumber: number | null
+  branchName: string | null
+  builderPrompt: string
+  proposedTests: ProposedRegressionTestDto[]
+}
+
+export type RerunDiffItemDto = {
+  findingKey: string
+  id: string
+  ruleId: string
+  classification: string
+  severity: string
+  title: string
+  location: string | null
+  secretFingerprintHmac: string | null
+  secretFingerprints: string[]
+  rotationAttested: boolean
+}
+
+export type RerunDiffDto = {
+  predecessorExecutionId: string
+  currentExecutionId: string
+  resolved: RerunDiffItemDto[]
+  persisting: RerunDiffItemDto[]
+  regressed: RerunDiffItemDto[]
+  rotationRequired: RerunDiffItemDto[]
+  resolvedCount: number
+  persistingCount: number
+  regressedCount: number
+  rotationRequiredCount: number
+  isDeterministicMatch: boolean
 }
 
 export type QueueIssueItemDto = {
@@ -159,6 +197,7 @@ export type DossierFindingItemDto = {
   evidenceBoundary: string
   exclusions: string[]
   secretFingerprintHmac: string | null
+  secretFingerprints: string[]
   rotationAttested: boolean
   dispositions: DispositionSummaryDto[]
   latestDisposition: DispositionSummaryDto | null
@@ -186,6 +225,7 @@ export type DossierPageProps = {
   scan: {
     id: string
     targetId: string
+    predecessorExecutionId: string | null
     targetLabel: string
     targetUrl: string
     status: string
@@ -199,5 +239,6 @@ export type DossierPageProps = {
   }
   pendingKeyRotationsCount: number
   fixPrSummary: FixPrSummaryDto
+  rerunDiff: RerunDiffDto | null
   buckets: DossierBucketsDto
 }

@@ -21,6 +21,8 @@ const DispositionsController = () =>
   import('../app/dispositions/controllers/dispositions_controller.js')
 const RemediationsController = () =>
   import('../app/remediations/controllers/remediations_controller.js')
+const RotationAttestationsController = () =>
+  import('../app/remediations/controllers/rotation_attestations_controller.js')
 
 router.get('/', [HomeController, 'index'])
 router.get('/health', [HealthController, 'index'])
@@ -41,6 +43,9 @@ router
     router.get('/audits', [AuditsController, 'hub'])
     router.get('/audits/targets/:id', [AuditsController, 'queue'])
     router.get('/audits/scans/:id', [AuditsController, 'dossier'])
+    router.get('/audits/scans/:id/diff', [AuditsController, 'diff'])
+    router.get('/targets/:id/rotations', [RotationAttestationsController, 'index'])
+    router.post('/targets/:id/rotations', [RotationAttestationsController, 'store'])
     router.get('/findings/:id/dispositions', [DispositionsController, 'index'])
     router.post('/findings/:id/dispositions', [DispositionsController, 'store'])
     router.get('/findings/:id/remediations', [RemediationsController, 'index'])

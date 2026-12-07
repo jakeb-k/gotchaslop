@@ -14,7 +14,13 @@ import type {
   ProposedRegressionTest,
 } from '@gotchaslop/audit-engine/remediation'
 
-export const REMEDIATION_STATUSES = ['planned', 'pr_opened', 'draft_pr_opened', 'failed'] as const
+export const REMEDIATION_STATUSES = [
+  'planned',
+  'pr_opened',
+  'draft_pr_opened',
+  'regression_detected',
+  'failed',
+] as const
 
 export type RemediationStatus = (typeof REMEDIATION_STATUSES)[number]
 

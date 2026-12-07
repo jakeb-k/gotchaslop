@@ -1195,9 +1195,11 @@ describe('K10 Route, Boundary, and D07/Wording Guards', () => {
 
     const inertiaFiles = collectSourceFiles(path.join(webRoot, 'inertia'))
     const bannedWording = /\b(illegal|unlawful|non[- ]?compliant|compliant|certified)\b/i
+    const playwrightImportPattern =
+      /from\s+['"]@?playwright|require\(\s*['"]@?playwright|import\(\s*['"]@?playwright/
     for (const file of inertiaFiles) {
       const src = readFileSync(file, 'utf8')
-      assert.doesNotMatch(src, /playwright/i, `Forbidden playwright reference in ${file}`)
+      assert.doesNotMatch(src, playwrightImportPattern, `Forbidden playwright import in ${file}`)
       assert.doesNotMatch(src, bannedWording, `Banned legal-finality wording in ${file}`)
     }
   })

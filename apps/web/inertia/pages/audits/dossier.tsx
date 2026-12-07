@@ -4,6 +4,7 @@ import { AppShell } from '../../components/dossier/AppShell.js'
 import { ScanStatusBadge } from '../../components/dossier/ClassificationBadge.js'
 import { DossierBucketSection } from '../../components/dossier/DossierBucketSection.js'
 import { PurgeConfirmDialog } from '../../components/dossier/PurgeConfirmDialog.js'
+import { RerunDiffBanner } from '../../features/rerun-diff/RerunDiffBanner.js'
 
 function DossierHeader({ scan }: Pick<DossierPageProps, 'scan'>) {
   return (
@@ -119,6 +120,7 @@ export default function ScanReviewDossier({
   scan,
   pendingKeyRotationsCount,
   fixPrSummary,
+  rerunDiff,
   buckets,
 }: DossierPageProps) {
   return (
@@ -137,6 +139,7 @@ export default function ScanReviewDossier({
         pendingKeyRotationsCount={pendingKeyRotationsCount}
         fixPrSummary={fixPrSummary}
       />
+      {rerunDiff && <RerunDiffBanner rerunDiff={rerunDiff} targetId={scan.targetId} />}
       <DossierBucketNav buckets={buckets} />
 
       <div className="mt-6 space-y-6">
@@ -145,6 +148,7 @@ export default function ScanReviewDossier({
           title="Observed Facts"
           description="Concrete issues directly seen in your running app or connected repository code."
           emptyMessage="No confirmed issues were found in this check."
+          targetId={scan.targetId}
           findings={buckets.observed_facts}
         />
         <DossierBucketSection
@@ -152,6 +156,7 @@ export default function ScanReviewDossier({
           title="Conditional Signals"
           description="Patterns that often need a closer look depending on how your app handles user consent or data."
           emptyMessage="No conditional signals were triggered in this check."
+          targetId={scan.targetId}
           findings={buckets.conditional_signals}
         />
         <DossierBucketSection
@@ -159,6 +164,7 @@ export default function ScanReviewDossier({
           title="Cannot Determine"
           description="Areas where automated inspection did not have enough context to give a clear answer."
           emptyMessage="Nothing was flagged as unable to determine."
+          targetId={scan.targetId}
           findings={buckets.cannot_determine}
         />
         <DossierBucketSection
@@ -166,6 +172,7 @@ export default function ScanReviewDossier({
           title="Not Assessed"
           description="Checks that were intentionally skipped (for example, code-level checks when no GitHub repo is linked)."
           emptyMessage="All configured checks for this run were assessed."
+          targetId={scan.targetId}
           findings={buckets.not_assessed}
         />
         <DossierBucketSection

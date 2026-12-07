@@ -11,6 +11,7 @@ export interface QueuedScanExecutionRecord {
   id: string
   workspaceId: string
   targetId: string
+  predecessorExecutionId: string | null
   jurisdiction: JurisdictionProfile
   status: 'queued'
 }
@@ -30,9 +31,17 @@ export class LucidScanDispatchRepository implements ScanDispatchRepository {
     jurisdiction: JurisdictionProfile
   }): Promise<QueuedScanExecutionRecord> {
     const { default: ScanExecution } = await import('#models/scan_execution')
+    const previous = await ScanExecution.query()
+      .where('workspaceId', input.workspaceId)
+      .where('targetId', input.targetId)
+      .whereIn('status', ['completed', 'incomplete_blocked_by_control'])
+      .orderBy('createdAt', 'desc')
+      .first()
+
     const execution = await ScanExecution.create({
       workspaceId: input.workspaceId,
       targetId: input.targetId,
+      predecessorExecutionId: previous?.id ?? null,
       jurisdiction: input.jurisdiction,
       status: 'queued',
     })
@@ -40,6 +49,7 @@ export class LucidScanDispatchRepository implements ScanDispatchRepository {
       id: execution.id,
       workspaceId: execution.workspaceId,
       targetId: execution.targetId,
+      predecessorExecutionId: execution.predecessorExecutionId ?? null,
       jurisdiction: input.jurisdiction,
       status: 'queued',
     }
@@ -54,10 +64,14 @@ export class InMemoryScanDispatchRepository implements ScanDispatchRepository {
     targetId: string
     jurisdiction: JurisdictionProfile
   }): Promise<QueuedScanExecutionRecord> {
+    const previous = [...this.executions]
+      .reverse()
+      .find((e) => e.workspaceId === input.workspaceId && e.targetId === input.targetId)
     const record: QueuedScanExecutionRecord = {
       id: randomUUID(),
       workspaceId: input.workspaceId,
       targetId: input.targetId,
+      predecessorExecutionId: previous?.id ?? null,
       jurisdiction: input.jurisdiction,
       status: 'queued',
     }
@@ -121,6 +135,7 @@ export class ScanDispatchService {
       targetId: decision.target.id,
       targetUrl: decision.target.url,
       jurisdiction,
+      predecessorExecutionId: execution.predecessorExecutionId,
       requestedAt: new Date().toISOString(),
     })
 

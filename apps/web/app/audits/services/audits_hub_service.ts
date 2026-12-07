@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { preloadJurisdictionDetails } from '@gotchaslop/audit-engine'
 import { Redactor } from '@gotchaslop/audit-engine/redactor'
+import { computeDossierRerunDiffFromHub } from '../../remediations/services/rerun_diff_service.js'
 import type {
   AuditsHubRepository,
   StoredScanExecutionRecord,
@@ -254,6 +255,22 @@ export class AuditsHubService {
       this.loadScanDetailsBundle(input.workspaceId, scan.targetId, [scan.id]),
     ])
     const serverKey = this.getServerKey()
+    const rerunDiff = await computeDossierRerunDiffFromHub({
+      repository: this.repository,
+      workspaceId: input.workspaceId,
+      scan,
+      currentFindings: bundle.findings,
+      attestedSet: bundle.attestedSet,
+      redactor: this.redactor,
+      serverKey,
+    })
+    if (rerunDiff && rerunDiff.regressedCount > 0) {
+      for (const plan of bundle.plans) {
+        if (plan.status !== 'failed') {
+          plan.status = 'regression_detected'
+        }
+      }
+    }
     const buckets = buildDossierBuckets({
       scan,
       findings: bundle.findings,
@@ -268,8 +285,13 @@ export class AuditsHubService {
       ok: true,
       data: {
         scan: buildDossierScanDto(scan, target, this.redactor, serverKey),
-        pendingKeyRotationsCount: countPendingKeyRotations(bundle.findings, bundle.attestedSet),
+        pendingKeyRotationsCount: countPendingKeyRotations(
+          bundle.findings,
+          bundle.attestedSet,
+          rerunDiff?.rotationRequired ?? []
+        ),
         fixPrSummary: summarizeFixPrs(bundle.plans),
+        rerunDiff,
         buckets,
       },
     }

@@ -93,10 +93,14 @@ const DISPOSITION_STYLES: Record<
 
 const REMEDIATION_STATUS_LABELS: Record<string, string> = {
   draft: 'Draft plan',
+  planned: 'Plan ready',
   ready: 'Ready for PR',
   pr_opened: 'PR open',
+  draft_pr_opened: 'Draft PR open',
+  regression_detected: 'Regression detected',
   merged: 'PR merged',
   closed: 'PR closed',
+  failed: 'PR failed',
 }
 
 export function formatDispositionLabel(status: DispositionStatus | 'open'): string {
@@ -112,7 +116,11 @@ export function ClassificationBadge({
 }: {
   classification: FindingClassification | 'blocked_by_target_control'
 }) {
-  const meta = CLASSIFICATION_STYLES[classification]
+  const meta = CLASSIFICATION_STYLES[classification] ?? {
+    symbol: '[~]',
+    label: 'Needs Review',
+    classes: 'border-slate-500 bg-slate-800 text-slate-100',
+  }
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${meta.classes}`}
@@ -126,7 +134,11 @@ export function ClassificationBadge({
 }
 
 export function SeverityBadge({ severity }: { severity: FindingSeverity }) {
-  const meta = SEVERITY_STYLES[severity]
+  const meta = SEVERITY_STYLES[severity] ?? {
+    symbol: '[NOTE]',
+    label: 'Note',
+    classes: 'border-slate-500 bg-slate-800 text-slate-100',
+  }
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${meta.classes}`}
@@ -140,7 +152,11 @@ export function SeverityBadge({ severity }: { severity: FindingSeverity }) {
 }
 
 export function DispositionBadge({ status }: { status: DispositionStatus | 'open' }) {
-  const meta = DISPOSITION_STYLES[status]
+  const meta = DISPOSITION_STYLES[status] ?? {
+    symbol: '[OPEN]',
+    label: 'Needs Review',
+    classes: 'border-sky-400/50 bg-sky-950/60 text-sky-100',
+  }
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${meta.classes}`}

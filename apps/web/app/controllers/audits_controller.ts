@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { AuditsHubService } from '../audits/services/audits_hub_service.js'
+import { RerunDiffService } from '../remediations/services/rerun_diff_service.js'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const GEO_HEADER_PATTERN = /^[A-Za-z0-9-]{1,16}$/
@@ -80,7 +81,8 @@ export default class AuditsController {
     private readonly hubService: AuditsHubService = new AuditsHubService(),
     private readonly resolveWorkspace: (
       auth: HttpContext['auth']
-    ) => Promise<{ id: string } | null> = resolveActorWorkspace
+    ) => Promise<{ id: string } | null> = resolveActorWorkspace,
+    private readonly diffService: RerunDiffService = new RerunDiffService()
   ) {}
 
   /**
@@ -188,5 +190,34 @@ export default class AuditsController {
     }
 
     return inertia.render('audits/dossier', outcome.data)
+  }
+
+  /**
+   * GET /audits/scans/:id/diff — Return deterministic rerun diff JSON vs predecessor scan.
+   */
+  async diff({ auth, params, response }: HttpContext) {
+    const workspace = await this.resolveWorkspace(auth)
+    if (!workspace) {
+      return response.forbidden({ error: 'workspace_not_found' })
+    }
+
+    const scanExecutionId = parseUuidParam(params.id)
+    if (!scanExecutionId) {
+      return response.badRequest({ error: 'invalid_scan_id' })
+    }
+
+    const outcome = await this.diffService.getScanDiff({
+      workspaceId: workspace.id,
+      scanExecutionId,
+    })
+
+    if (!outcome.ok) {
+      return response.status(outcome.status).send({ error: outcome.error })
+    }
+
+    return response.ok({
+      diff: outcome.diff,
+      markedRegressionPlansCount: outcome.markedRegressionPlansCount,
+    })
   }
 }

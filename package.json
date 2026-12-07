@@ -12,7 +12,8 @@
     "typecheck": "pnpm --filter @gotchaslop/audit-engine build && pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && pnpm run test:e2e:k12",
+    "test:e2e:k12": "node --test tests/e2e/showcase-loop/*.test.mjs",
     "dev:web": "pnpm --filter @gotchaslop/web dev",
     "dev:worker": "pnpm --filter @gotchaslop/web worker"
   }

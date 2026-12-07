@@ -20,6 +20,9 @@ export default class SecretRotationAttestation extends BaseModel {
   declare secretFingerprintHmac: string
 
   @column()
+  declare providerNote: string | null
+
+  @column()
   declare attestedByUserId: number | null
 
   @column.dateTime()

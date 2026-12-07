@@ -11,14 +11,12 @@ import type {
   DossierFindingItemDto,
   HubTargetSummaryDto,
   QueueIssueItemDto,
-  ScanSummaryBriefDto,
 } from '../types.js'
 import {
   buildBlockedControlItems,
   countPendingKeyRotations,
   emptyClassificationCounts,
   emptySeverityCounts,
-  extractConnectedRepo,
   extractEvidenceDetails,
   isFindingOpen,
   normalizeClassification,
@@ -28,82 +26,16 @@ import {
   serializeRemediationDto,
   summarizeFixPrs,
 } from './audits_hub_helpers.js'
-import type { StoredTargetRepoBindingRecord } from '../repositories/audits_hub_repository.js'
-import type { DossierPageProps, QueuePageProps } from '../types.js'
+import { mapScanBrief } from './audits_hub_scan_dtos.js'
 
-export function buildQueueFilters(input: {
-  classification?: string
-  severity?: string
-  dispositionStatus?: string
-}) {
-  return {
-    classification: input.classification ?? 'all',
-    severity: input.severity ?? 'all',
-    dispositionStatus: input.dispositionStatus ?? 'all',
-  }
-}
+export {
+  buildDossierScanDto,
+  buildQueueFilters,
+  buildQueueTargetDto,
+  mapScanBrief,
+} from './audits_hub_scan_dtos.js'
 
-export function buildQueueTargetDto(
-  target: StoredTargetRecord,
-  bindings: readonly StoredTargetRepoBindingRecord[],
-  redactor: Redactor,
-  serverKey: string
-): QueuePageProps['target'] {
-  const safeUrl = scrubText(redactor, target.url, target.id, serverKey)
-  const safeLabel = scrubText(redactor, target.demoSlug ?? target.url, target.id, serverKey)
-  return {
-    id: target.id,
-    label: safeLabel,
-    url: safeUrl,
-    kind: target.kind,
-    verificationStatus: target.verificationStatus,
-    demoSlug: target.demoSlug,
-    connectedRepo: extractConnectedRepo(bindings, target.id),
-  }
-}
-
-export function buildDossierScanDto(
-  scan: StoredScanExecutionRecord,
-  target: StoredTargetRecord | null,
-  redactor: Redactor,
-  serverKey: string
-): DossierPageProps['scan'] {
-  const summary = scan.summary ?? {}
-  const composedProfiles = Array.isArray(summary.composedProfiles)
-    ? summary.composedProfiles.filter((x): x is string => typeof x === 'string')
-    : [scan.jurisdiction]
-  const rawLabel = target?.demoSlug ?? target?.url ?? scan.targetId
-  const rawUrl = target?.url ?? ''
-  return {
-    id: scan.id,
-    targetId: scan.targetId,
-    targetLabel: scrubText(redactor, rawLabel, scan.targetId, serverKey),
-    targetUrl: scrubText(redactor, rawUrl, scan.targetId, serverKey),
-    status: scan.status,
-    jurisdiction: scan.jurisdiction,
-    composedProfiles,
-    controlReason: typeof summary.controlReason === 'string' ? summary.controlReason : null,
-    privacyPageStatus:
-      typeof summary.privacyPageStatus === 'number' ? summary.privacyPageStatus : null,
-    startedAt: scan.startedAt,
-    completedAt: scan.completedAt,
-    createdAt: scan.createdAt,
-  }
-}
-
-export function mapScanBrief(scan: StoredScanExecutionRecord): ScanSummaryBriefDto {
-  return {
-    id: scan.id,
-    status: scan.status,
-    jurisdiction: scan.jurisdiction,
-    completedAt: scan.completedAt,
-    createdAt: scan.createdAt,
-  }
-}
-
-export function groupByFindingId<T extends { findingId: string }>(
-  rows: readonly T[]
-): Map<string, T[]> {
+export function groupByFindingId<T extends { findingId: string }>(rows: readonly T[]) {
   const grouped = new Map<string, T[]>()
   for (const row of rows) {
     const bucket = grouped.get(row.findingId) ?? []
@@ -201,6 +133,11 @@ export function buildQueueIssueItem(params: {
   const rotationAttested =
     details.fingerprints.length > 0 &&
     details.fingerprints.every((fp) => params.attestedSet.has(fp))
+  const scrub = {
+    redactor: params.redactor,
+    targetId: params.targetId,
+    serverKey: params.serverKey,
+  }
   return {
     id: params.finding.id,
     scanExecutionId: params.finding.scanExecutionId,
@@ -215,7 +152,7 @@ export function buildQueueIssueItem(params: {
     secretFingerprintHmac: params.finding.secretFingerprintHmac,
     rotationAttested,
     latestDisposition,
-    remediationPlan: serializeRemediationDto(params.plansByFinding.get(params.finding.id)),
+    remediationPlan: serializeRemediationDto(params.plansByFinding.get(params.finding.id), scrub),
     createdAt: params.finding.createdAt,
   }
 }
@@ -241,6 +178,11 @@ export function buildDossierFindingItem(params: {
   const rotationAttested =
     details.fingerprints.length > 0 &&
     details.fingerprints.every((fp) => params.attestedSet.has(fp))
+  const scrub = {
+    redactor: params.redactor,
+    targetId: params.targetId,
+    serverKey: params.serverKey,
+  }
   return {
     id: params.finding.id,
     ruleId: params.finding.ruleId,
@@ -259,10 +201,11 @@ export function buildDossierFindingItem(params: {
     evidenceBoundary: details.evidenceBoundary,
     exclusions: details.exclusions,
     secretFingerprintHmac: params.finding.secretFingerprintHmac,
+    secretFingerprints: details.fingerprints,
     rotationAttested,
     dispositions,
     latestDisposition: dispositions[0] ?? null,
-    remediationPlan: serializeRemediationDto(params.plansByFinding.get(params.finding.id)),
+    remediationPlan: serializeRemediationDto(params.plansByFinding.get(params.finding.id), scrub),
     createdAt: params.finding.createdAt,
   }
 }

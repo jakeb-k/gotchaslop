@@ -29,6 +29,7 @@ function mapScan(row: ScanExecution): StoredScanExecutionRecord {
     id: row.id,
     workspaceId: row.workspaceId,
     targetId: row.targetId,
+    predecessorExecutionId: row.predecessorExecutionId ?? null,
     jurisdiction: row.jurisdiction,
     status: row.status,
     startedAt: row.startedAt?.toISO() ?? null,
@@ -181,7 +182,25 @@ export class LucidAuditsHubRepository implements AuditsHubRepository {
       regressionRiskTier: row.regressionRiskTier,
       status: row.status,
       prUrl: row.prUrl,
+      prNumber: row.prNumber ?? null,
+      branchName: row.branchName ?? null,
+      builderPrompt: row.builderPrompt,
+      proposedTests: row.proposedTests,
       createdAt: row.createdAt.toISO() ?? new Date().toISOString(),
     }))
+  }
+
+  async markPlansRegressionDetected(
+    workspaceId: string,
+    scanExecutionIds: readonly string[]
+  ): Promise<number> {
+    if (scanExecutionIds.length === 0) return 0
+    const { default: RemediationPlan } = await import('#models/remediation_plan')
+    const result = await RemediationPlan.query()
+      .where('workspaceId', workspaceId)
+      .whereIn('scanExecutionId', [...scanExecutionIds])
+      .whereNotIn('status', ['failed', 'regression_detected'])
+      .update({ status: 'regression_detected', updated_at: new Date() })
+    return Array.isArray(result) ? result.length : Number(result ?? 0)
   }
 }

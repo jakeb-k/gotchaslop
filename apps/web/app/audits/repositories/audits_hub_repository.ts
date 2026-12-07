@@ -27,6 +27,7 @@ export interface StoredScanExecutionRecord {
   id: string
   workspaceId: string
   targetId: string
+  predecessorExecutionId?: string | null
   jurisdiction: string
   status: string
   startedAt: string | null
@@ -75,6 +76,10 @@ export interface StoredRemediationPlanRecord {
   regressionRiskTier: string
   status: string
   prUrl: string | null
+  prNumber?: number | null
+  branchName?: string | null
+  builderPrompt?: string
+  proposedTests?: unknown
   createdAt: string
 }
 
@@ -101,6 +106,10 @@ export interface AuditsHubRepository {
     workspaceId: string,
     scanExecutionIds: readonly string[]
   ): Promise<StoredRemediationPlanRecord[]>
+  markPlansRegressionDetected?(
+    workspaceId: string,
+    scanExecutionIds: readonly string[]
+  ): Promise<number>
 }
 
 export class InMemoryAuditsHubRepository implements AuditsHubRepository {
@@ -186,5 +195,25 @@ export class InMemoryAuditsHubRepository implements AuditsHubRepository {
     return this.remediationPlans
       .filter((p) => p.workspaceId === workspaceId && idSet.has(p.scanExecutionId))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async markPlansRegressionDetected(
+    workspaceId: string,
+    scanExecutionIds: readonly string[]
+  ): Promise<number> {
+    const idSet = new Set(scanExecutionIds)
+    let updated = 0
+    for (const plan of this.remediationPlans) {
+      if (
+        plan.workspaceId === workspaceId &&
+        idSet.has(plan.scanExecutionId) &&
+        plan.status !== 'failed' &&
+        plan.status !== 'regression_detected'
+      ) {
+        plan.status = 'regression_detected'
+        updated += 1
+      }
+    }
+    return updated
   }
 }

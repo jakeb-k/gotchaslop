@@ -12,6 +12,7 @@ import type {
   ClassificationCounts,
   DispositionSummaryDto,
   FixPrSummaryDto,
+  ProposedRegressionTestDto,
   RemediationSummaryDto,
   SeverityCounts,
 } from '../types.js'
@@ -94,16 +95,67 @@ export function sanitizePrUrl(rawUrl: string | null | undefined): string | null 
   }
 }
 
+function maybeScrub(
+  value: string,
+  scrub?: { redactor: Redactor; targetId: string; serverKey: string }
+): string {
+  return scrub ? scrubText(scrub.redactor, value, scrub.targetId, scrub.serverKey) : value
+}
+
+function toProposedTestDto(
+  entry: unknown,
+  scrub?: { redactor: Redactor; targetId: string; serverKey: string }
+): ProposedRegressionTestDto | null {
+  if (!entry || typeof entry !== 'object') return null
+  const rec = entry as Record<string, unknown>
+  if (typeof rec.path !== 'string' || !rec.path) return null
+  const rawDesc = typeof rec.description === 'string' ? rec.description : ''
+  const rawContent = typeof rec.content === 'string' ? rec.content : ''
+  return {
+    path: rec.path,
+    runner: typeof rec.runner === 'string' ? rec.runner : 'node_test',
+    description: maybeScrub(rawDesc, scrub),
+    content: maybeScrub(rawContent, scrub),
+  }
+}
+
+function parseProposedTestsDto(
+  raw: unknown,
+  scrub?: { redactor: Redactor; targetId: string; serverKey: string }
+): ProposedRegressionTestDto[] {
+  let list: unknown = raw
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    try {
+      list = JSON.parse(raw) as unknown
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(list)) return []
+  return list
+    .map((entry) => toProposedTestDto(entry, scrub))
+    .filter((item): item is ProposedRegressionTestDto => item !== null)
+}
+
 export function serializeRemediationDto(
-  row: StoredRemediationPlanRecord | undefined
+  row: StoredRemediationPlanRecord | undefined,
+  scrub?: { redactor: Redactor; targetId: string; serverKey: string }
 ): RemediationSummaryDto | null {
   if (!row) return null
+  const rawPrompt = row.builderPrompt ?? ''
+  const builderPrompt = scrub
+    ? scrubText(scrub.redactor, rawPrompt, scrub.targetId, scrub.serverKey)
+    : rawPrompt
   return {
     id: row.id,
     status: row.status,
     confidenceLevel: row.confidenceLevel,
     regressionRiskTier: row.regressionRiskTier,
     prUrl: sanitizePrUrl(row.prUrl),
+    prNumber: row.prNumber ?? null,
+    branchName: row.branchName ?? null,
+    builderPrompt,
+    proposedTests: parseProposedTestsDto(row.proposedTests, scrub),
   }
 }
 
@@ -175,15 +227,37 @@ export function extractEvidenceDetails(
   }
 }
 
+function addFingerprintsFromSource(
+  target: Set<string>,
+  source: {
+    secretFingerprintHmac?: string | null
+    secretFingerprints?: readonly string[]
+  }
+) {
+  if (typeof source.secretFingerprintHmac === 'string' && source.secretFingerprintHmac.length > 0) {
+    target.add(source.secretFingerprintHmac)
+  }
+  for (const fp of source.secretFingerprints ?? []) {
+    if (typeof fp === 'string' && fp.length > 0) target.add(fp)
+  }
+}
+
 export function countPendingKeyRotations(
   findings: readonly StoredFindingRecord[],
-  attestedFingerprints: ReadonlySet<string>
+  attestedFingerprints: ReadonlySet<string>,
+  extraRotationItems: readonly {
+    secretFingerprintHmac?: string | null
+    secretFingerprints?: readonly string[]
+  }[] = []
 ): number {
   const uniqueSecrets = new Set<string>()
   for (const finding of findings) {
     for (const fp of collectFingerprintsFromFinding(finding)) {
       uniqueSecrets.add(fp)
     }
+  }
+  for (const item of extraRotationItems) {
+    addFingerprintsFromSource(uniqueSecrets, item)
   }
   let pending = 0
   for (const fp of uniqueSecrets) {
