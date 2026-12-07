@@ -1,4 +1,5 @@
 import { defineConfig } from '@adonisjs/inertia'
+import type { DossierPageProps, HubPageProps, QueuePageProps } from '../app/audits/types.js'
 
 const inertiaConfig = defineConfig({
   rootView: 'inertia_layout',
@@ -15,6 +16,12 @@ declare module '@adonisjs/inertia/types' {
       stage: string
       queueDriver: string
     }
+    'auth/access': {
+      initialMode: 'login' | 'register'
+    }
+    'audits/hub': HubPageProps
+    'audits/queue': QueuePageProps
+    'audits/dossier': DossierPageProps
     'errors/not_found': {
       error: { message: string }
     }

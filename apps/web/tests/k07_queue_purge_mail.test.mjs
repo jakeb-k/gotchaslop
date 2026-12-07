@@ -593,7 +593,7 @@ describe('K07 Idempotent Scan Completion & Secret-Free Mailer (C10)', () => {
     assert.ok(!sent.text.includes(RAW_STRIPE), 'Email text must redact secrets')
     assert.ok(!sent.html.includes(RAW_STRIPE), 'Email HTML must redact secrets')
     assert.match(sent.text, /observed_fact: 2/)
-    assert.match(sent.text, /https:\/\/app\.gotchaslop\.test\/scans\/scan-concurrent-1/)
+    assert.match(sent.text, /https:\/\/app\.gotchaslop\.test\/audits\/scans\/scan-concurrent-1/)
 
     const built = buildSecretFreeScanEmail({
       recipientEmail: 'owner@gotchaslop.test',

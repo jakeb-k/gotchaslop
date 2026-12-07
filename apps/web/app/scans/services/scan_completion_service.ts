@@ -235,7 +235,7 @@ export class ScanCompletionService {
       }
     }
 
-    const dossierUrl = `${this.appBaseUrl}/scans/${transition.record.id}`
+    const dossierUrl = `${this.appBaseUrl}/audits/scans/${transition.record.id}`
     await this.mailer.sendScanCompleted({
       recipientEmail: transition.record.recipientEmail,
       recipientName: transition.record.recipientName,

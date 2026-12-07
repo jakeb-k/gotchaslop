@@ -11,13 +11,19 @@ import {
 
 const HomeController = () => import('#controllers/home_controller')
 const HealthController = () => import('#controllers/health_controller')
+const AuthPagesController = () => import('#controllers/auth_pages_controller')
+const AuditsController = () => import('#controllers/audits_controller')
 const SessionController = () => import('../app/auth/controllers/session_controller.js')
 const TargetsController = () => import('../app/targets/controllers/targets_controller.js')
 const ScansController = () => import('../app/scans/controllers/scans_controller.js')
 const GithubWizardController = () => import('../app/github/controllers/github_wizard_controller.js')
+const DispositionsController = () =>
+  import('../app/dispositions/controllers/dispositions_controller.js')
 
 router.get('/', [HomeController, 'index'])
 router.get('/health', [HealthController, 'index'])
+router.get('/login', [AuthPagesController, 'login'])
+router.get('/register', [AuthPagesController, 'register'])
 
 router
   .group(() => {
@@ -30,6 +36,11 @@ router
 
 router
   .group(() => {
+    router.get('/audits', [AuditsController, 'hub'])
+    router.get('/audits/targets/:id', [AuditsController, 'queue'])
+    router.get('/audits/scans/:id', [AuditsController, 'dossier'])
+    router.get('/findings/:id/dispositions', [DispositionsController, 'index'])
+    router.post('/findings/:id/dispositions', [DispositionsController, 'store'])
     router.get('/targets', [TargetsController, 'index'])
     router.post('/targets', [TargetsController, 'store'])
     router.get('/targets/:id', [TargetsController, 'show'])

@@ -1,20 +1,97 @@
 {
+  "_AppShell-Ck8U5YiN.js": {
+    "file": "AppShell-Ck8U5YiN.js",
+    "name": "AppShell",
+    "imports": [
+      "inertia/app/app.tsx"
+    ]
+  },
+  "_ClassificationBadge-C0fA9_ot.js": {
+    "file": "ClassificationBadge-C0fA9_ot.js",
+    "name": "ClassificationBadge",
+    "imports": [
+      "inertia/app/app.tsx"
+    ]
+  },
+  "_PurgeConfirmDialog-BE_Y6G48.js": {
+    "file": "PurgeConfirmDialog-BE_Y6G48.js",
+    "name": "PurgeConfirmDialog",
+    "imports": [
+      "inertia/app/app.tsx",
+      "_csrf-D7AGauj_.js"
+    ]
+  },
+  "_csrf-D7AGauj_.js": {
+    "file": "csrf-D7AGauj_.js",
+    "name": "csrf"
+  },
   "inertia/app/app.tsx": {
-    "file": "app-DpMJArQ5.js",
+    "file": "app-DXJ8C-un.js",
     "name": "app",
     "src": "inertia/app/app.tsx",
     "isEntry": true,
     "dynamicImports": [
+      "inertia/pages/audits/dossier.tsx",
+      "inertia/pages/audits/hub.tsx",
+      "inertia/pages/audits/queue.tsx",
+      "inertia/pages/auth/access.tsx",
       "inertia/pages/errors/not_found.tsx",
       "inertia/pages/errors/server_error.tsx",
       "inertia/pages/home.tsx"
     ],
     "css": [
-      "app-Chz0JAo_.css"
+      "app-D1TZMvh_.css"
+    ]
+  },
+  "inertia/pages/audits/dossier.tsx": {
+    "file": "dossier-Cf4GS6rn.js",
+    "name": "dossier",
+    "src": "inertia/pages/audits/dossier.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "inertia/app/app.tsx",
+      "_AppShell-Ck8U5YiN.js",
+      "_ClassificationBadge-C0fA9_ot.js",
+      "_PurgeConfirmDialog-BE_Y6G48.js"
+    ]
+  },
+  "inertia/pages/audits/hub.tsx": {
+    "file": "hub-ihWKUo5y.js",
+    "name": "hub",
+    "src": "inertia/pages/audits/hub.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "inertia/app/app.tsx",
+      "_AppShell-Ck8U5YiN.js",
+      "_ClassificationBadge-C0fA9_ot.js",
+      "_csrf-D7AGauj_.js"
+    ]
+  },
+  "inertia/pages/audits/queue.tsx": {
+    "file": "queue-23z-G6d9.js",
+    "name": "queue",
+    "src": "inertia/pages/audits/queue.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "inertia/app/app.tsx",
+      "_AppShell-Ck8U5YiN.js",
+      "_ClassificationBadge-C0fA9_ot.js",
+      "_PurgeConfirmDialog-BE_Y6G48.js"
+    ]
+  },
+  "inertia/pages/auth/access.tsx": {
+    "file": "access-gBusqIil.js",
+    "name": "access",
+    "src": "inertia/pages/auth/access.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "inertia/app/app.tsx",
+      "_AppShell-Ck8U5YiN.js",
+      "_csrf-D7AGauj_.js"
     ]
   },
   "inertia/pages/errors/not_found.tsx": {
-    "file": "not_found-Cei0b8tV.js",
+    "file": "not_found-BxtDDMwH.js",
     "name": "not_found",
     "src": "inertia/pages/errors/not_found.tsx",
     "isDynamicEntry": true,
@@ -23,7 +100,7 @@
     ]
   },
   "inertia/pages/errors/server_error.tsx": {
-    "file": "server_error-BKsCk77R.js",
+    "file": "server_error-C2-vYOKc.js",
     "name": "server_error",
     "src": "inertia/pages/errors/server_error.tsx",
     "isDynamicEntry": true,
@@ -32,12 +109,13 @@
     ]
   },
   "inertia/pages/home.tsx": {
-    "file": "home-B86XDgQ8.js",
+    "file": "home-B1My7rjw.js",
     "name": "home",
     "src": "inertia/pages/home.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "inertia/app/app.tsx"
+      "inertia/app/app.tsx",
+      "_AppShell-Ck8U5YiN.js"
     ]
   }
 }

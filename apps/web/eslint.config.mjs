@@ -8,6 +8,11 @@ export default configApp(
   {
     ...jsxA11y.flatConfigs.recommended,
     files: ['inertia/**/*.{ts,tsx}'],
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      // Plain href navigation via @inertiajs/react; @adonisjs/inertia/react Link requires TuyauProvider
+      '@adonisjs/prefer-adonisjs-inertia-link': 'off',
+    },
   },
   {
     files: ['app/**/*.ts', 'commands/**/*.ts', 'inertia/**/*.{ts,tsx}'],
