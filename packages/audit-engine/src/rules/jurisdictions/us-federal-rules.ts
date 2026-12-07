@@ -1,4 +1,5 @@
 import type { RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding, extractLineWindow, truncateRedactedText } from '../au-poc/helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from '../au-poc/types.js'
 
@@ -108,8 +109,7 @@ export const usFtcAiClaimsRule: AuPocRule = {
           matchedCues: cues,
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'medium_heuristic',
-        regressionRiskTier: 'high_draft_manual',
+        ...getAuthoritativeRuleScoring(FTC_RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),
@@ -181,8 +181,7 @@ export const usCoppaLeadRule: AuPocRule = {
           ageGateObserved,
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'low_contextual',
-        regressionRiskTier: 'high_draft_manual',
+        ...getAuthoritativeRuleScoring(COPPA_RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),

@@ -1,5 +1,6 @@
 import type { AxeFinding } from '../../collector/types.js'
 import type { FindingSeverity, JurisdictionProfile, RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding, truncateRedactedText } from '../au-poc/helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from '../au-poc/types.js'
 
@@ -76,8 +77,7 @@ function buildAxeTriageFinding(
       })),
     },
     location: evidence.finalUrl ?? evidence.targetUrl,
-    confidenceLevel: 'high_deterministic_ast',
-    regressionRiskTier: 'low_deterministic',
+    ...getAuthoritativeRuleScoring(metadata.id),
     redactor: context.redactor,
     redactionContext: context.redactionContext,
   })

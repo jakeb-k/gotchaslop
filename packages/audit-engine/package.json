@@ -41,6 +41,10 @@
     "./runner": {
       "types": "./dist/runner/index.d.ts",
       "import": "./dist/runner/index.js"
+    },
+    "./remediation": {
+      "types": "./dist/remediation/index.d.ts",
+      "import": "./dist/remediation/index.js"
     }
   },
   "files": [

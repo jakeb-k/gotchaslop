@@ -1,5 +1,6 @@
 import type { ThirdPartyRequestRecord } from '../../collector/types.js'
 import type { RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding } from '../au-poc/helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from '../au-poc/types.js'
 
@@ -112,8 +113,7 @@ export const usCaCaloppaPrivacyPolicyRule: AuPocRule = {
           observedPiiSignals: piiSignals,
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'high_deterministic_ast',
-        regressionRiskTier: 'low_deterministic',
+        ...getAuthoritativeRuleScoring(CALOPPA_RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),
@@ -174,8 +174,7 @@ export const usCaCcpaCpraTrackersRule: AuPocRule = {
           thresholds: ['USD $26.625M annual gross revenue', '100k-consumer', '50%-revenue'],
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'medium_heuristic',
-        regressionRiskTier: 'low_deterministic',
+        ...getAuthoritativeRuleScoring(CCPA_RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),

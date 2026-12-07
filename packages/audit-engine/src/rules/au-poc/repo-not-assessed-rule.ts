@@ -1,4 +1,5 @@
 import type { RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding } from './helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from './types.js'
 
@@ -45,8 +46,7 @@ export const repoNotAssessedRule: AuPocRule = {
           notAssessedChecks: SKIPPED_STATIC_CHECKS,
         },
         location: context.evidence.finalUrl ?? context.evidence.targetUrl,
-        confidenceLevel: 'high_deterministic_ast',
-        regressionRiskTier: 'low_deterministic',
+        ...getAuthoritativeRuleScoring(RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),

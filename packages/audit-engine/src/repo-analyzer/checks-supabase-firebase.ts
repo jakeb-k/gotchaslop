@@ -1,4 +1,5 @@
 import type { JurisdictionProfile, RuleMetadata } from '../contracts.js'
+import { getAuthoritativeRuleScoring } from '../rule-scoring-defaults.js'
 import type { RawRepoFinding, RepoFileEntry } from './types.js'
 
 function buildSupabaseMissingRlsRule(jurisdiction: JurisdictionProfile): RuleMetadata {
@@ -130,8 +131,7 @@ function findPermissivePolicies(
           'A CREATE POLICY statement allows unrestricted access via USING (true) or WITH CHECK (true) for public/authenticated roles.',
         rawSnippet: stmt.slice(0, 240),
         location: file.path,
-        confidenceLevel: 'high_deterministic_ast',
-        regressionRiskTier: 'medium_assisted',
+        ...getAuthoritativeRuleScoring(rule.id),
       })
     }
   }
@@ -163,8 +163,7 @@ export function checkSupabaseRlsMigrations(
         `Migration ${def.filePath} creates ${def.tableKey} without a matching ALTER TABLE ... ENABLE ROW LEVEL SECURITY statement, exposing PostgREST table access when anon/authenticated keys are active.`,
       rawSnippet: def.snippet,
       location: `${def.filePath}#${def.tableKey}`,
-      confidenceLevel: 'high_deterministic_ast',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring(missingRule.id),
     })
   }
 
@@ -199,8 +198,7 @@ export function checkFirebaseFirestoreRules(
           `Rules in ${file.path} include "${snippet}", permitting unauthenticated public reads or writes without an expiry or request.auth check.`,
         rawSnippet: snippet,
         location: file.path,
-        confidenceLevel: 'high_deterministic_ast',
-        regressionRiskTier: 'low_deterministic',
+        ...getAuthoritativeRuleScoring(rule.id),
       })
     }
   }

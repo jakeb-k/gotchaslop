@@ -1,4 +1,5 @@
 import type { JurisdictionProfile, RuleMetadata } from '../contracts.js'
+import { getAuthoritativeRuleScoring } from '../rule-scoring-defaults.js'
 import type { PlatformDetectionResult, RawRepoFinding, RepoFileEntry } from './types.js'
 
 const TRACKED_ENV_PATH_RE = /^(?:.*\/)?\.env(?:\.(?!example$|sample$|template$)[^/]+)?$/i
@@ -80,8 +81,7 @@ export function checkTrackedEnvAndGitignore(
         `A tracked ${envFile.path} file with ${lines.length} secret assignment(s) is committed in the repository tree; removing the file alone does not rotate exposed keys.`,
       rawSnippet: lines.slice(0, 5).join(' ; '),
       location: envFile.path,
-      confidenceLevel: 'high_deterministic_ast',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring(envRule.id),
       extraSecretLiterals: literals,
     })
   }
@@ -104,8 +104,7 @@ export function checkTrackedEnvAndGitignore(
         : 'Repository does not include a root .gitignore file excluding .env files.',
       rawSnippet: gitignore ? '.gitignore present without .env pattern' : '.gitignore file absent',
       location: '.gitignore',
-      confidenceLevel: 'high_deterministic_ast',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring('repo-gitignore-missing-env'),
     })
   }
 
@@ -136,8 +135,7 @@ function checkDynamicGoogleFonts(
         `${file.path} references fonts.googleapis.com, transmitting visitor IP and header metadata to Google unless self-hosted or disclosed.`,
       rawSnippet: match ? match[0] : 'fonts.googleapis.com',
       location: file.path,
-      confidenceLevel: 'high_deterministic_ast',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring(fontRule.id),
     })
   }
   return findings
@@ -170,8 +168,7 @@ function checkPreviewFrameOptions(
         `${denyFile.path} sets X-Frame-Options: DENY on a ${platform.builder} project, breaking builder preview iframes instead of using iframe-safe baseline headers or scoped frame-ancestors.`,
       rawSnippet: 'X-Frame-Options: DENY',
       location: denyFile.path,
-      confidenceLevel: 'high_deterministic_ast',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring('repo-unsafe-x-frame-options-deny'),
     },
   ]
 }
@@ -205,8 +202,7 @@ function checkBaselineSecurityHeaders(
         'Repository configuration does not declare X-Content-Type-Options: nosniff and Referrer-Policy: strict-origin-when-cross-origin.',
       rawSnippet: `nosniff=${String(hasNosniff)}, referrer-policy=${String(hasReferrerPolicy)}`,
       location: headerConfigFiles[0]?.path ?? 'headers.config',
-      confidenceLevel: 'medium_heuristic',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring('repo-missing-safe-security-headers'),
     },
   ]
 }
@@ -271,8 +267,7 @@ export function checkStripeConstructEventRawBody(
         `${file.path} parses the webhook payload as JSON before calling constructEvent, breaking Stripe HMAC signature verification.`,
       rawSnippet: bugEvidence,
       location: file.path,
-      confidenceLevel: 'high_deterministic_ast',
-      regressionRiskTier: 'low_deterministic',
+      ...getAuthoritativeRuleScoring(rule.id),
     })
   }
   return findings

@@ -1,4 +1,5 @@
 import type { RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding } from './helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from './types.js'
 
@@ -57,8 +58,7 @@ export const spamActRule: AuPocRule = {
           observedFormCount,
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'low_contextual',
-        regressionRiskTier: 'high_draft_manual',
+        ...getAuthoritativeRuleScoring(RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),

@@ -1,5 +1,6 @@
 import type { ThirdPartyRequestRecord } from '../../collector/types.js'
 import type { RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding } from './helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from './types.js'
 
@@ -84,8 +85,7 @@ export const trackerPrivacyRule: AuPocRule = {
           privacyLinkPresentInDom: !privacyLinkMissing,
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'medium_heuristic',
-        regressionRiskTier: 'low_deterministic',
+        ...getAuthoritativeRuleScoring(RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
       }),

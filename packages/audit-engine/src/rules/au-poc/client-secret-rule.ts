@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import type { RuleMetadata } from '../../contracts.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding, extractLineWindow } from './helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from './types.js'
 
@@ -163,8 +164,7 @@ export const clientSecretRule: AuPocRule = {
           })),
         },
         location: primaryLocation,
-        confidenceLevel: 'high_deterministic_ast',
-        regressionRiskTier: 'high_draft_manual',
+        ...getAuthoritativeRuleScoring(RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
         extraSecretLiterals: extraLiterals,

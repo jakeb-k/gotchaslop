@@ -1,6 +1,7 @@
 import type { NormalizedCookie } from '../../collector/types.js'
 import type { RuleMetadata } from '../../contracts.js'
 import { computeSecretFingerprint, maskSecret } from '../../redactor/index.js'
+import { getAuthoritativeRuleScoring } from '../../rule-scoring-defaults.js'
 import { buildRedactedFinding } from './helpers.js'
 import type { AuPocFinding, AuPocRule, AuPocRuleContext } from './types.js'
 
@@ -140,8 +141,7 @@ export const storageCookieRule: AuPocRule = {
           insecureCookies: redactedCookies,
         },
         location: evidence.finalUrl ?? evidence.targetUrl,
-        confidenceLevel: 'high_deterministic_ast',
-        regressionRiskTier: 'medium_assisted',
+        ...getAuthoritativeRuleScoring(RULE_METADATA.id),
         redactor: context.redactor,
         redactionContext: context.redactionContext,
         redactEmails: true,

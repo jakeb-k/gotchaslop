@@ -133,7 +133,9 @@ export function createHeadersCorsRule(jurisdiction: JurisdictionProfile = 'AU'):
           },
           location: resolvedUrl,
           confidenceLevel: 'high_deterministic_ast',
-          regressionRiskTier: 'low_deterministic',
+          regressionRiskTier: inspection.permissiveCorsWildcardCredentials
+            ? 'medium_assisted'
+            : 'low_deterministic',
           redactor: context.redactor,
           redactionContext: context.redactionContext,
         }),
